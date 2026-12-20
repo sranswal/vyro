@@ -1,0 +1,10 @@
+{
+	auto_https off
+	admin off
+}
+
+http://:{$PORT} {
+	reverse_proxy 127.0.0.1:4319 {
+		header_up -X-Vyro-Client-IP
+	}
+}
