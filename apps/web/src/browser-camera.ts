@@ -30,6 +30,7 @@ export class BrowserCamera{
   private frameId=0;
   private pending=0;
   private last=0;
+  private frameEpoch=performance.timeOrigin;
   private firstCallback?:number;
   private previousCallback?:number;
   private callbacks=0;
@@ -61,6 +62,9 @@ export class BrowserCamera{
       if(!session.ok)throw Error(session.status===429?'The processor is at capacity.':'The processor could not authorize this session.');
       const result=await session.json();
       if(typeof result.token!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(result.token))throw Error('The processor returned invalid session details.');
+      // Preserve frame intervals, but express remote timestamps on the worker clock.
+      if(endpoint?.remote&&Number.isSafeInteger(result.serverTimeMs)&&result.serverTimeMs>0)
+        this.frameEpoch=result.serverTimeMs-performance.now();
       return result.token as string;
     };
     if(endpoint?.remote&&upload?.invite!==undefined){
@@ -112,7 +116,14 @@ export class BrowserCamera{
     let initialized=false;
     socket.onopen=()=>socket.send(token);
     socket.onerror=()=>this.fail('Could not connect to the processor.');
-    socket.onclose=()=>this.fail('The processing session ended.');
+    socket.onclose=event=>{
+      const message=event.reason==='No valid frames received'?'The sensing server stopped receiving valid camera frames.':
+        event.reason==='Session time limit'?'The sensing session reached its time limit.':
+        event.code===1009?'A camera frame exceeded the sensing server size limit.':
+        event.code===1006?'The connection to the sensing server was interrupted.':
+        'The processing session ended.';
+      this.fail(message);
+    };
     socket.onmessage=event=>{
       if(this.stopped||typeof event.data!=='string')return;
       let payload;
@@ -130,6 +141,12 @@ export class BrowserCamera{
           cameraCallbackFps:elapsed>0?(this.callbacks-1)*1000/elapsed:undefined,
           cameraGapMs:this.longestCallbackGap,browserSkipped:this.skipped});
         this.longestCallbackGap=0;
+      }else if(payload.type==='signal'&&Number.isFinite(payload.signal?.sampledAt)){
+        const sampledAt=Math.round(payload.signal.sampledAt+performance.timeOrigin-this.frameEpoch);
+        this.publish({...payload,signal:{...payload.signal,sampledAt}});
+      }else if(payload.type==='wave'&&Number.isFinite(payload.trace?.at)){
+        const at=Math.round(payload.trace.at+performance.timeOrigin-this.frameEpoch);
+        this.publish({...payload,trace:{...payload.trace,at}});
       }else this.publish(payload);
     };
   }
@@ -152,7 +169,7 @@ export class BrowserCamera{
         socket.bufferedAmount>(raw?640*480*4+8:150*1024)){this.skipped++;return;}
       const {videoWidth:w,videoHeight:h}=this.video;
       if(!w||!h)return;
-      const timestamp=Math.round((performance.timeOrigin+(metadata.captureTime??metadata.presentationTime??now))*1000);
+      const timestamp=Math.round((this.frameEpoch+(metadata.captureTime??metadata.presentationTime??now))*1000);
       if(this.packing){
         let frame:VideoFrame|undefined;
         try{

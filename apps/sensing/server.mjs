@@ -53,7 +53,7 @@ const server=createServer((req,res)=>{
     if(worker||reservation&&reservation.expires>Date.now())return void res.writeHead(429).end();
     reservation={token:randomBytes(24).toString('base64url'),expires:Date.now()+12000,expressions:intent.expressions,extended:intent.extended===true,waves:intent.waves,format:intent.format};
     res.writeHead(201,{'Content-Type':'application/json'});
-    res.end(JSON.stringify({token:reservation.token}));
+    res.end(JSON.stringify({token:reservation.token,serverTimeMs:Date.now()}));
   });
 });
 server.headersTimeout=6000;
@@ -68,7 +68,7 @@ server.on('upgrade',(req,socket,head)=>{
     let child,pendingFrames=0,initialized=false,previous=0,last=Date.now(),frameCount=0,frameWindow=Date.now();
     const auth=setTimeout(()=>ws.close(4001),3500);
     const timeout=setTimeout(()=>ws.close(4004,'Session time limit'),240000);
-    const inactivity=setInterval(()=>{if(child&&Date.now()-last>12000)ws.close(4004,'Capture stopped');},2500);
+    const inactivity=setInterval(()=>{if(child&&Date.now()-last>12000)ws.close(4004,'No valid frames received');},2500);
     const tell=data=>{
       // The producer has at most two unacknowledged frames. A lost credit would
       // permanently stall its capture loop even after the socket drains.

@@ -25,7 +25,11 @@ for(const publicAdmission of [false,true])test(`remote sensing enforces origin, 
         body:JSON.stringify({consent:true,expressions:false,waves:false,format:'jpeg',adult:true,uploadConsent:true,invite,...overrides}),
         signal:AbortSignal.timeout(2500),
       });
-      await response.body?.cancel();
+      if(response.status===201){
+        const ticket=await response.json();
+        assert.ok(Number.isSafeInteger(ticket.serverTimeMs));
+        assert.ok(Math.abs(Date.now()-ticket.serverTimeMs)<2500);
+      }else await response.body?.cancel();
       return response.status;
     };
     assert.equal(await post({},'https://another.example.test'),403);
