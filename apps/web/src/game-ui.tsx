@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { aurelia, type RoadWorld, type Place } from '../../../packages/aurelia.ts';
-import {worldGeometry} from '../../../packages/worlds.ts';
+import {playAreaBoundary,worldGeometry} from '../../../packages/worlds.ts';
 import {atmospheres,type Atmosphere} from './atmosphere.ts';
 import { clamp } from '../../../packages/protocol.ts';
 import { profiles, type Profile } from '../../../packages/adaptive-engine.ts';
@@ -98,6 +98,13 @@ export function MapView({ x, z, yaw, goal, expanded=false, world=aurelia, discov
       road.path.forEach((p,i)=>i?ctx.lineTo(mx(p.x),mz(p.z)):ctx.moveTo(mx(p.x),mz(p.z)));
       ctx.stroke();
     }
+    ctx.strokeStyle='#deaa64';
+    ctx.lineWidth=2;
+    ctx.setLineDash([5,4]);
+    ctx.beginPath();
+    playAreaBoundary(world.id).outline.forEach((p,i)=>i?ctx.lineTo(mx(p.x),mz(p.z)):ctx.moveTo(mx(p.x),mz(p.z)));
+    ctx.stroke();
+    ctx.setLineDash([]);
     if(route.length>1){
       ctx.strokeStyle='#d5fa55';ctx.lineWidth=expanded?2.5:3;
       ctx.beginPath();route.forEach((point,i)=>i?ctx.lineTo(mx(point.x),mz(point.z)):ctx.moveTo(mx(point.x),mz(point.z)));ctx.stroke();
@@ -112,5 +119,5 @@ export function MapView({ x, z, yaw, goal, expanded=false, world=aurelia, discov
     ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(6,6);ctx.lineTo(0,3);ctx.lineTo(-6,6);ctx.closePath();ctx.fill();ctx.restore();
   },[x,z,yaw,goal,expanded,route,world,discoveries]);
   return <canvas ref={ref} width={expanded?448:174} height={expanded?320:154} className={expanded?'expanded-map':'mini-map'}
-    role="img" aria-label={expanded?`Map of ${world.name} roads and PitStops`:'Minimap showing your position, heading and nearby roads'} />;
+    role="img" aria-description="Dashed line marks the playable area boundary" aria-label={expanded?`Map of ${world.name} roads and PitStops`:'Minimap showing your position, heading and nearby roads'} />;
 }

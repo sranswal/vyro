@@ -269,7 +269,9 @@ export class FreeDrive extends Drive {
     const intensity=typeof settings==='object'?settings.intensity:typeof settings==='number'?settings:.56;
     const budget=trafficProfiles[profile];
     const urban=this.world.id==='neon';
-    const target=Math.round((urban?.76:1)*budget.population*(.78+clamp(intensity,0,1)*.4));
+    const speedLoad=clamp((Math.abs(this.speed)-11)/22,0,1);
+    const desiredNearby=budget.nearby+Math.round(speedLoad*3);
+    const target=Math.round((urban?.86:1)*budget.population*(.78+clamp(intensity,0,1)*.4))+Math.round(speedLoad*3);
     const nearby=this.traffic.filter(car=>Math.hypot(car.x-this.x,car.z-this.z)<245).length;
     this.trafficStats.nearby=nearby;
     this.trafficTarget=target;
@@ -278,7 +280,7 @@ export class FreeDrive extends Drive {
     const initial=this.trafficStats.spawned===0&&this.seconds<=dt;
     if(!initial&&this.spawnTimer>0)return budget.gap;
     this.spawnTimer=this.spawnInterval;
-    if(this.traffic.length>=target&&(nearby<budget.nearby||this.traffic.length>target)){
+    if(this.traffic.length>=target&&(nearby<desiredNearby||this.traffic.length>target)){
       const index=this.traffic.findIndex(car=>car.route&&!car.route.turn&&Math.hypot(car.x-this.x,car.z-this.z)>(urban?335:535));
       if(index>=0){this.traffic.splice(index,1);this.trafficStats.despawned++;}
     }
@@ -287,7 +289,7 @@ export class FreeDrive extends Drive {
     const forwardX=Math.sin(this.yaw),forwardZ=Math.cos(this.yaw);
     for(let index=0;index<fill;index++){
       const sequence=this.trafficSeq++;
-      const local=initial?index<budget.nearby:nearby<budget.nearby;
+      const local=initial?index<desiredNearby:nearby<desiredNearby;
       const offset=(sequence*73)%spawnSites.length;
       for(let attempt=0;attempt<spawnSites.length;attempt++){
         const site=spawnSites[(offset+attempt)%spawnSites.length];

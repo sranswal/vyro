@@ -1,7 +1,8 @@
-import {aurelia,createRoadQueries,curve,findJunctions,heightAt,junctions,locationAt,nearbyRoad,routeTo,solidGround,
+import {aurelia,coastAt,createRoadQueries,curve,findJunctions,heightAt,junctions,locationAt,nearbyRoad,routeTo,solidGround,
   type Point,type RoadSeed,type RoadWorld} from './aurelia.ts';
 import {obstacleContact,parkingBays,parkedCars,surfaceAt} from './aurelia-props.ts';
 
+export const neonEdge=279;
 const grid=[-250,-150,-50,50,150,250];
 const avenues=['Foundry Avenue','Canal Street','Lantern Boulevard','Arcade Street','Copper Lane','East Loop'];
 const streets=['West Quay','Depot Road','Juniper Street','Switchback Avenue','East Market Road','River End'];
@@ -65,7 +66,7 @@ function cityContact(x:number,z:number,yaw:number,length:number,width:number){
 
 const coastal={heightAt,solidGround,surfaceAt,locationAt,nearbyRoad,routeTo,obstacleContact,parkingBays,parkedCars,junctions};
 const urban:typeof coastal={
-  ...cityRoads,heightAt:()=>0,solidGround:(x,z)=>Math.abs(x)<279&&Math.abs(z)<279,
+  ...cityRoads,heightAt:()=>0,solidGround:(x,z)=>Math.abs(x)<neonEdge&&Math.abs(z)<neonEdge,
   surfaceAt:(x,z)=>{
     const {distance,road}=cityRoads.nearbyRoad(x,z);
     const edge=(road?.width??10)/2;
@@ -74,4 +75,19 @@ const urban:typeof coastal={
   locationAt:(x,z)=>neon.places.find(place=>Math.hypot(x-place.x,z-place.z)<=place.radius),
   obstacleContact:cityContact,parkingBays:cityBays,parkedCars:cityParked,junctions:neonJunctions,
 };
+const neonPerimeter:Point[]=[{x:-neonEdge,z:-neonEdge},{x:neonEdge,z:-neonEdge},{x:neonEdge,z:neonEdge},{x:-neonEdge,z:neonEdge},{x:-neonEdge,z:-neonEdge}];
+const coastalLandEdge:Point[]=[{x:coastAt(-690)-3,z:-690},{x:-675,z:-690},{x:-675,z:725},{x:coastAt(725)-3,z:725}];
+const shoreline:Point[]=Array.from({length:41},(_,index)=>{
+  const z=725-index*1415/40;
+  return {x:coastAt(z)-3,z};
+});
+export function playAreaBoundary(id:string){
+  return id==='neon'?{barrier:neonPerimeter,outline:neonPerimeter}:
+    {barrier:coastalLandEdge,outline:[...coastalLandEdge,...shoreline]};
+}
+export function nearPlayAreaEdge(id:string,x:number,z:number){
+  const distance=id==='neon'?neonEdge-Math.max(Math.abs(x),Math.abs(z)):
+    Math.min(x+675,z+690,725-z,coastAt(z)-3-x);
+  return distance<24;
+}
 export function worldGeometry(id:string){return id==='neon'?urban:coastal;}

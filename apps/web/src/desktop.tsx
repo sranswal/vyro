@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import QRCode from 'qrcode';
 import { AdaptiveWorld, profiles, type Kind, type ObservationKind, type Profile, type SensingEvent } from '../../../packages/adaptive-engine.ts';
 import { aurelia, type Place } from '../../../packages/aurelia.ts';
-import {worlds,type WorldId} from '../../../packages/worlds.ts';
+import {nearPlayAreaEdge,worlds,type WorldId} from '../../../packages/worlds.ts';
 import {cosmetic,creditRewards,emptyLog,parseDriverLog} from '../../../packages/activities.ts';
 import { FreeDrive } from '../../../packages/free-drive.ts';
 import { vehicles, type VehicleId } from '../../../packages/vehicles.ts';
@@ -1048,7 +1048,7 @@ function Desktop() {
     {stage === 'drive' && <>
       {assetFallback&&<div className="asset-notice" role="status"><span>Some visual assets were unavailable at launch.</span><button className="text-button" onClick={()=>setAssetFallback(false)}>Dismiss asset notice</button></div>}
       {performance.now()-smileAt.current<4000&&<div className="postcard-note" role="status">Scenic postcard marked</div>}
-      {settings.hud&&<div className="route-hud"><span>{destination?.name??point?.name??region}</span>
+      {settings.hud&&<div className="route-hud"><span>{nearPlayAreaEdge(driveWorld.id,model.x,model.z)?'Approaching map edge':destination?.name??point?.name??region}</span>
         <span>{destination?`${Math.round(navigation?.distance??0)} M · ${direction}`:`${(distance/1000).toFixed(2)} KM · ${model.surface.toUpperCase()}`}</span></div>}
       {settings.hud&&<aside className="map-hud"><MapView x={model.x} z={model.z} yaw={model.yaw} goal={destination} world={driveWorld} />
         <button className="text-button" onClick={()=>{keys.current.clear();setMapOpen(true);setStage('pause');}}>Map <kbd>M</kbd></button></aside>}

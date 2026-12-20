@@ -93,3 +93,13 @@ test('a reward cannot overflow an imported driver log',()=>{
   assert.equal(earned.runs.flow,Number.MAX_SAFE_INTEGER);
   assert.equal(parseDriverLog(JSON.stringify(earned)).credits,Number.MAX_SAFE_INTEGER);
 });
+
+test('Neon increases its moving traffic budget without a sensing input',()=>{
+  const parked=new FreeDrive(undefined,undefined,neon);
+  const moving=new FreeDrive(undefined,undefined,neon);
+  moving.speed=31;
+  parked.step({throttle:0,brake:0,steering:0},.01,'standard');
+  moving.step({throttle:0,brake:0,steering:0},.01,'standard');
+  assert.ok(parked.traffic.length>0);
+  assert.ok(moving.trafficTarget>parked.trafficTarget);
+});

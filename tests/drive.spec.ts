@@ -122,12 +122,12 @@ test('garage paint, world selection, chase camera, reverse, expanded map and exp
   await expect(page.getByRole('button', { name: 'Pine' })).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button', { name: 'Equip NOMAD' }).click();
   await page.getByRole('button', { name: 'Worlds' }).click();
-  await expect(page.getByRole('img', { name: 'Map of Aurelia roads and PitStops' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Map of Aurelia roads(?:, boundaries)? and PitStops/ })).toBeVisible();
   await page.getByRole('button', { name: 'Drive Aurelia' }).click();
   await page.getByRole('button', { name: 'Use keyboard' }).click();
   await page.getByRole('button', { name: 'Drive camera-free' }).click();
   await page.getByRole('button', { name: 'Enter Aurelia' }).click();
-  await expect(page.getByRole('img', { name: 'Minimap showing your position, heading and nearby roads' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Minimap showing your position, heading,?(?: boundaries)? and nearby roads/ })).toBeVisible();
   await page.keyboard.press('c');
   await expect(page.locator('.chase-hud')).toBeVisible();
   await page.keyboard.down('s');
@@ -357,4 +357,23 @@ test('browser game and controller can pair from the single-origin deployment ent
       await expect(page.getByRole('heading',{name:'Let the world respond'})).toBeVisible();
     }finally{await controller.close();}
   }finally{relay.kill();}
+});
+
+test('controller blocks text selection and adapts to portrait and compact landscape',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('http://127.0.0.1:4319/controller.html');
+  await expect(page.getByRole('heading',{name:'Rotate to landscape'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Brake',exact:true})).toBeHidden();
+  await page.setViewportSize({width:600,height:340});
+  const brake=page.getByRole('button',{name:'Brake',exact:true});
+  const wheel=page.getByRole('slider',{name:'Touch steering area'});
+  const accelerator=page.getByRole('button',{name:'Accelerate',exact:true});
+  await expect(wheel).toBeVisible();
+  await expect(brake).toHaveCSS('user-select','none');
+  expect(await brake.evaluate(element=>!element.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true})))).toBe(true);
+  expect((await brake.boundingBox())!.x).toBeLessThan((await wheel.boundingBox())!.x);
+  expect((await accelerator.boundingBox())!.x).toBeGreaterThan((await wheel.boundingBox())!.x);
+  await page.setViewportSize({width:430,height:780});
+  await expect(page.getByRole('heading',{name:'Rotate to landscape'})).toBeVisible();
+  await expect(wheel).toBeHidden();
 });

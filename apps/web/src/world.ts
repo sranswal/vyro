@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {streetGlow} from './street-glow.ts';
 import {streetlights} from '../../../packages/aurelia-props.ts';
 import { aurelia } from '../../../packages/aurelia.ts';
+import {playAreaBoundary} from '../../../packages/worlds.ts';
 import {makeCity} from './city-art.ts';
 import {sceneLight,type Atmosphere} from './atmosphere.ts';
 import {freezeScenery,batchScenery} from './static-scenery.ts';
@@ -302,6 +303,32 @@ export class World {
       this.coastalLamps=streetGlow(pools,(x,z)=>drive.geometry.heightAt(x,z)+.23);
       this.scene.add(this.roads,this.landmarks,this.coastalLamps);
     }
+    const boundary=playAreaBoundary(drive.world.id).barrier;
+    const barriers=new T.Group();
+    const rail=new T.MeshStandardMaterial({color:urban?0x7e898e:0x667166,roughness:.8});
+    const posts=new T.MeshStandardMaterial({color:urban?0xc49761:0x8c795f,roughness:.78});
+    for(let edge=1;edge<boundary.length;edge++){
+      const from=boundary[edge-1],to=boundary[edge];
+      const count=Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/(urban?12:10));
+      const sample=(t:number)=>{
+        const x=from.x+(to.x-from.x)*t,z=from.z+(to.z-from.z)*t;
+        return new T.Vector3(x,drive.geometry.heightAt(x,z),-z);
+      };
+      for(let index=0;index<count;index++){
+        const a=sample(index/count),b=sample((index+1)/count);
+        const beam=new T.Mesh(new T.BoxGeometry(urban?.56:.18,urban?.88:.17,a.distanceTo(b)+.03),rail);
+        beam.position.copy(a).lerp(b,.5);
+        beam.position.y+=urban?.52:.75;
+        beam.lookAt(b.clone().add(new T.Vector3(0,urban?.52:.75,0)));
+        barriers.add(beam);
+        const post=new T.Mesh(new T.BoxGeometry(.28,1.08,.28),posts);
+        post.position.copy(a);post.position.y+=.51;
+        barriers.add(post);
+      }
+    }
+    const perimeter=batchScenery(barriers);
+    if(urban)this.city?.add(perimeter);
+    else this.landmarks?.add(perimeter);
     this.water.visible=!urban;
     this.atmosphereKey='';
     this.beamPose=[NaN,NaN,NaN];

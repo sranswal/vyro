@@ -225,3 +225,16 @@ kbd { display: inline-block; min-width: 1.55em; text-align: center; border: 1px 
 .controller-actions button span { font-weight:900; color:var(--lime); }
 .controller[data-steering=motion] .touch-pad { display:flex; }
 .controller[data-steering=motion] .touch-pad > span { visibility:hidden; }
+
+.controller,.controller * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.controller[data-layout="portrait"] { align-content:start; }
+.controller[data-layout="portrait"] .controller-main,.controller[data-layout="portrait"] .controller-footer { display:none; }
+.rotate-controller { display:grid; justify-items:center; text-align:center; margin:auto; width:min(100%,380px); padding:clamp(22px,7vw,48px); }
+.rotate-controller span { color:var(--lime); font-size:2.8rem; line-height:1; }
+.rotate-controller h1 { margin:12px 0 0; font-size:clamp(21px,6vw,30px); }
+.rotate-controller p { margin:10px 0; font-size:.86rem; }
+@media (orientation:landscape) and (max-width:620px) {
+  .controller-main { grid-template-columns:minmax(58px,1fr) minmax(124px,1.8fr) minmax(58px,1fr); gap:6px; }
+  .controller .outline { font-size:.7rem; padding-inline:5px; white-space:normal; }
+  .controller .steering-modes button { padding-inline:6px; }
+}

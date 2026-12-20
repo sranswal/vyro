@@ -36,6 +36,7 @@ function Controller() {
   const [latency, setLatency] = useState<number>();
   const [variation,setVariation]=useState(0);
   const [sensor,setSensor]=useState({trusted:false,hz:0});
+  const [portrait,setPortrait] = useState(()=>matchMedia('(orientation: portrait)').matches);
   const [mode, setMode] = useState<'touch' | 'motion'>('touch');
   const [feedback, setFeedback] = useState('');
   const [sensitivity, setSensitivity] = useState(1);
@@ -52,6 +53,7 @@ function Controller() {
   const retryLink = useRef<() => void>(() => {});
 
   useEffect(() => {
+    const portraitLayout=matchMedia('(orientation: portrait)');
     let socket: WebSocket | undefined;
     let retry = 0;
     let ready = false;
@@ -152,7 +154,7 @@ function Controller() {
       }
       steering.current += (controls.current.steering - steering.current) * 0.37;
       setSteer(steering.current);
-      if (document.hidden || !ready || !driving || socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > 3000) return;
+      if (document.hidden || portraitLayout.matches || !ready || !driving || socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > 3000) return;
       const frame: ControlFrame = { type: 'input', ...controls.current, steering: steering.current,
         sequence: sequence++, timestamp: Math.floor(performance.timeOrigin + performance.now()) };
       socket.send(JSON.stringify(frame));
@@ -194,6 +196,11 @@ function Controller() {
       setMode('touch');
       setFeedback('Orientation changed. Re-enable tilt to calibrate.');
     };
+    const resizeLayout=()=>{
+      setPortrait(portraitLayout.matches);
+      reset();
+    };
+    portraitLayout.addEventListener('change',resizeLayout);
     window.addEventListener('deviceorientation', orientation);
     screen.orientation?.addEventListener('change', rotate);
     window.addEventListener('orientationchange', rotate);
@@ -209,6 +216,7 @@ function Controller() {
       socket?.close();
       screen.orientation?.removeEventListener('change', rotate);
       window.removeEventListener('orientationchange', rotate);
+      portraitLayout.removeEventListener('change',resizeLayout);
       window.removeEventListener('deviceorientation', orientation);
       window.removeEventListener('blur', reset);
       document.removeEventListener('visibilitychange', reset);
@@ -251,7 +259,8 @@ function Controller() {
   }
 
   const connected=status==='Connected';
-  return <main className="controller" data-steering={mode}>
+  return <main className="controller" data-steering={mode} data-layout={portrait?'portrait':'landscape'}
+    onContextMenu={event=>event.preventDefault()} onDragStart={event=>event.preventDefault()}>
     <header className="controller-header">
       <div className="connection" role="status"><i className={status === 'Connected' ? 'on' : ''} />{status}{latency !== undefined && <span>{latency} ms relay RTT</span>}</div>
       {initial&&!connected&&!status.startsWith('Pairing ended')&&<button className="outline" onClick={()=>retryLink.current()}>Retry connection</button>}
@@ -259,7 +268,12 @@ function Controller() {
     {!connected&&<p className="controller-link-note">
       {status.startsWith('Pairing ended')?'Scan a new code from the paused game.':initial?'Keep this page open to reconnect. Start a new pairing from VYRO if the session has ended.':'Open VYRO on your computer and scan the code from Choose your wheel to enable the pedals.'}
     </p>}
-    <div className="controller-main">
+    {portrait&&<section className="rotate-controller" aria-labelledby="rotate-controller-title">
+      <span aria-hidden="true">↻</span>
+      <h1 id="rotate-controller-title">Rotate to landscape</h1>
+      <p>Turn your phone sideways to unlock the wheel and pedals. If rotation is locked, unlock it first.</p>
+    </section>}
+    <div className="controller-main" inert={portrait}>
       <div className="wheel-panel">
         <div className="eyebrow">{mode === 'touch' ? 'Touch steering' : 'Motion steering'}</div>
         {mode==='motion'&&<div className="tilt-gauge" aria-label="Live tilt steering indicator">
@@ -333,7 +347,7 @@ function Controller() {
     </div>
     <footer className="controller-footer"><p aria-live="polite">{feedback || 'Hold horizontally for the best grip.'}</p>
     </footer>
-    {showSettings && <section className="controller-options">
+    {showSettings && !portrait && <section className="controller-options">
       <p className="controller-checks">Link variation {latency===undefined?'—':`${variation} ms`} · {sensor.hz? `${sensor.hz} Hz · ${sensor.trusted?'device events':'simulated events'}`:'sensor cadence pending'}</p>
       <label>Sensitivity <input type="range" min="0.5" max="2" step="0.05" value={sensitivity} onChange={e => setSensitivity(+e.target.value)} /></label>
       <label>Dead zone <input type="range" min="0" max="0.3" step="0.01" value={deadZone} onChange={e => setDeadZone(+e.target.value)} /></label>
