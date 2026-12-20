@@ -13,7 +13,11 @@ FROM caddy:2.10-alpine AS proxy
 
 FROM node:24-bookworm-slim
 WORKDIR /app
-COPY --from=proxy /usr/bin/caddy /usr/bin/caddy
+# Create a fresh executable without the upstream file capability.
+COPY --from=proxy /usr/bin/caddy /tmp/caddy-source
+RUN cat /tmp/caddy-source > /usr/bin/caddy \
+    && chmod 0755 /usr/bin/caddy \
+    && rm /tmp/caddy-source
 COPY --from=build /app/node_modules/ws node_modules/ws
 COPY --from=build /app/dist dist
 COPY package.json ./
