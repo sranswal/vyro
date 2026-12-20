@@ -1,0 +1,33 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.npm-cache/
+dist/
+release/
+playwright-report/
+test-results/
+*.pem
+*.key
+*.pfx
+*.p12
+.vyro-lab/
+
+# Local QA, credentials and unpublished capture evidence
+*.cpuprofile
+*.log
+.npmrc
+.aws/
+.codex/
+/vyro-afterdrive*.json
+/docs/evidence/private/
+/docs/evidence/**/*-pair.png
+
+# Approved emblem is source artwork. Build derivatives stay local.
+/assets/branding/*
+!/assets/branding/vyro-icon.png
+/apps/web/public/icon-*.png
+/apps/web/public/icon.ico
+
+# Keep local development notes and media outside the public tree
+/docs/

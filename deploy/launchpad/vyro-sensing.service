@@ -1,0 +1,31 @@
+[Unit]
+Description=VYRO private SmartSpectra processing
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/vyro
+LoadCredential=smartspectra-key:/etc/vyro/credentials/smartspectra-key
+Environment=VYRO_SDK_KEY_FILE=%d/smartspectra-key
+Environment=XDG_CACHE_HOME=/var/cache/vyro-sensing
+CacheDirectory=vyro-sensing
+CacheDirectoryMode=0700
+ExecStartPre=/usr/local/bin/node -e "require('@smartspectra/node-sdk')"
+ExecStart=/usr/local/bin/node apps/sensing/server.mjs
+Restart=on-failure
+RestartSec=3s
+KillMode=mixed
+TimeoutStopSec=8s
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=2G
+TasksMax=192
+CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target

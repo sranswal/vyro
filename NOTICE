@@ -1,0 +1,46 @@
+VYRO
+Copyright 2026 VYRO contributors
+
+First-party source code and technical documentation: Apache License 2.0.
+See LICENSE. The software license does not grant rights in VYRO or
+third-party marks.
+
+Bundled artwork
+----------------
+VYRO emblem, procedural vehicle and environment artwork, and synthesized
+audio are supplied or authored for VYRO.
+
+Spectral GT RS by Jaron K. Bragg (CC0). Runtime fit, paint, glass, lamps
+and wheel adaptations for the STRIX.
+https://github.com/JaronKBragg7337/spectral-gt-rs
+
+Quaternius Sports Car, SUV and alternate Sports Car (CC0). Fallback
+vehicle geometry fitted to VYRO dimensions and materials.
+https://poly.pizza/m/1mkmFkAz5v
+https://poly.pizza/m/xsMtZhBkxL
+https://poly.pizza/m/OyqKvX9xNh
+
+ToolbenchDev Low-Poly Vehicles Kit (CC0). Eight selected NPC models,
+scaled and adapted for paint, wheels and lights.
+https://toolbenchdev.com/gamedev/cc0-game-assets/low-poly-vehicles-kit/
+
+Poly Haven HDR and textures (CC0). Resized and used for lighting,
+asphalt, terrain, rocks and sand.
+https://polyhaven.com/license
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+https://polyhaven.com/a/asphalt_track
+https://polyhaven.com/a/grass_path_2
+https://polyhaven.com/a/mossy_rock
+https://polyhaven.com/a/coast_sand_01
+
+Dependencies
+------------
+React, React DOM, Three.js, qrcode and ws are MIT licensed. jpeg-js is
+BSD-3-Clause. Other dependency terms are recorded in package-lock.json
+and the notices distributed with each dependency.
+
+Presage SmartSpectra is separately licensed and installed from npm.
+Native binaries are outside this source distribution. Keep applicable
+Presage and third-party notices, including bundled FFmpeg notices, with
+any separately authorized native distribution.
+https://presagetech.com/legal/terms-of-service

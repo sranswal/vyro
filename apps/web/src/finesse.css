@@ -1,0 +1,41 @@
+.desktop:focus {outline:none;}
+.asset-notice {position:absolute;z-index:4;top:105px;right:clamp(16px,5vw,72px);display:grid;gap:5px;max-width:min(300px,85vw);padding:10px;color:var(--text);background:#17201cf4;border-left:2px solid var(--lime);font-size:.8rem;}
+.stage-consent .panel .actions {margin-top:14px;}
+.camera-disclosure {margin-top:12px;font-size:.84rem;color:var(--muted);}
+.stage-consent .actions .primary,.stage-pair .actions .primary {order:-1;}
+@media(max-height:690px) and (min-width:681px) {
+  .stage-garage .garage-spec {margin-block:82px 110px;width:min(390px,44vw);}
+  .stage-garage .garage-spec h1 {font-size:clamp(43px,6vw,67px);margin-block:8px 10px;}
+  .stage-garage .garage-spec p {margin-block:7px;}
+  .stage-garage .vehicle-numbers {margin:10px 0 8px;}
+  .stage-garage .vehicle-numbers div {padding:6px 5px 6px 0;}
+  .stage-garage .paint-row button {width:26px;height:26px;}
+  .stage-garage .vehicle-rail {bottom:17px;}
+  .stage-garage .vehicle-rail button {padding:8px 12px;min-width:126px;}
+  .stage-garage .garage-spec .actions {margin-top:11px;}
+  .stage-garage .garage-spec .actions button {min-height:36px;padding:7px 10px;font-size:.84rem;}
+  .stage-consent .panel {margin-block:79px 16px;}
+}
+@media(max-width:680px) {
+  .stage-worlds .course-caption {display:none;}
+  .stage-garage .garage-screen {padding:0 18px 15px;gap:12px;align-content:end;}
+  .stage-garage .garage-spec {padding:11px 12px;margin:190px 0 0;width:100%;background:#0c1519d9;border-top:1px solid #c7ef7580;}
+  .stage-garage .garage-spec h1 {font-size:clamp(40px,10vw,62px);margin:8px 0 9px;}
+  .stage-garage .vehicle-numbers {margin:8px 0;}
+  .stage-garage .vehicle-numbers div {padding:6px 5px 6px 0;}
+  .stage-garage .garage-spec p {margin-block:7px;}
+  .stage-garage .garage-spec .actions {margin-top:12px;gap:5px;}
+  .stage-garage .garage-spec .actions button {padding:6px 9px;font-size:.78rem;min-height:40px;}
+  .stage-garage .vehicle-rail {position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:none;gap:5px;}
+  .stage-garage .vehicle-rail button {min-width:0;padding:8px 10px;}
+  .stage-garage .vehicle-rail strong {font-size:1rem;}
+  .stage-garage .vehicle-rail small {font-size:.62rem;}
+  .stage-garage .garage-orbit {height:210px;inset:56px 0 auto;}
+  .stage-consent .panel,.stage-pair .panel {margin-block:83px 20px;}
+}
+
+@media(max-height:690px) {
+  .stage-settings .panel {margin-block:79px 18px;padding-block:22px;}
+  .stage-settings .settings-scroll {max-height:40vh;}
+  .stage-settings .panel .actions {margin-top:16px;}
+}

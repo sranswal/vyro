@@ -1,0 +1,17 @@
+'use strict';
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('vyro', {
+  config: () => ipcRenderer.invoke('vyro:config'),
+  perf: () => ipcRenderer.invoke('vyro:perf'),
+  fullscreen: () => ipcRenderer.invoke('vyro:fullscreen'),
+  quit: () => ipcRenderer.invoke('vyro:quit'),
+  copyPairing: url => ipcRenderer.invoke('vyro:copy-pairing', url),
+  startSensing: expressions => ipcRenderer.invoke('vyro:start', expressions),
+  stopSensing: () => ipcRenderer.invoke('vyro:stop'),
+  onSensing: callback => {
+    const listener = (_event, data) => callback(data);
+    ipcRenderer.on('vyro:sensing', listener);
+    return () => ipcRenderer.removeListener('vyro:sensing', listener);
+  },
+});

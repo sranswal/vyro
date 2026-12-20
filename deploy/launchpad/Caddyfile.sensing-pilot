@@ -1,0 +1,9 @@
+{$VYRO_CAPTURE_DOMAIN} {
+	@pilot path /consent /capture
+	handle @pilot {
+		reverse_proxy 127.0.0.1:4328
+	}
+	handle {
+		respond 404
+	}
+}

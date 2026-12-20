@@ -1,0 +1,71 @@
+{
+  "name": "vyro",
+  "version": "0.8.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "VYRO — Beyond the Motion.",
+  "main": "apps/desktop/main.cjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/icons.mjs && vite build",
+    "start": "npm run build && electron .",
+    "relay": "node apps/relay/server.ts",
+    "preview": "node scripts/preview.mjs",
+    "web": "node scripts/preview.mjs",
+    "sensing:local": "node --env-file-if-exists=.env apps/sensing/server.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "package:win": "npm run build && electron-builder --win portable --x64 --publish never"
+  },
+  "build": {
+    "appId": "game.vyro.desktop",
+    "productName": "VYRO",
+    "asar": false,
+    "npmRebuild": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "apps/desktop/**",
+      "package.json",
+      "!node_modules/@smartspectra/node-sdk-{darwin,linux}-*/**",
+      "!**/.env*"
+    ],
+    "win": {
+      "icon": "apps/web/public/icon.ico",
+      "signExecutable": false,
+      "target": "portable"
+    }
+  },
+  "dependencies": {
+    "@smartspectra/node-sdk": "3.5.0",
+    "jpeg-js": "0.4.4",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "ws": "8.23.2"
+  },
+  "overrides": {
+    "tar": "8.1.8"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@types/ws": "8.18.2",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.1",
+    "pngjs": "7.0.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.3"
+  }
+}

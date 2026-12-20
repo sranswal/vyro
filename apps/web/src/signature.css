@@ -1,0 +1,57 @@
+.stage-title .hero { margin-block:clamp(88px,12vh,125px) 28px; padding-block:36px 74px; max-width:min(770px,75vw); }
+.stage-title .hero h1 { font-size:clamp(62px,10vw,158px); margin-bottom:28px; }
+.stage-title .hero p { font:700 clamp(.82rem,1.4vw,1.12rem) var(--mono);color:#e1ebdf; }
+.hero-divider { color:var(--lime);padding-inline:8px; }
+.stage-title .hero .primary { min-width:140px;display:flex;justify-content:space-between;gap:18px; }
+.stage-title .world-shade { background:linear-gradient(90deg,#0a1015fd,#0f161cf0 23%,#10182074 53%,transparent 77%),linear-gradient(0deg,#0a1018dc,transparent 24%); }
+.course-caption {text-transform:uppercase;}
+.garage-spec {width:min(390px,44vw);}
+.garage-spec h1 {animation:garage-reveal .32s cubic-bezier(.25,.8,.25,1) both;}
+@keyframes garage-reveal {from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.garage-spec .actions {gap:7px;}
+.garage-spec .actions button {min-height:42px;}
+.stage-worlds .panel,.stage-pause .panel,.stage-loading .panel,.stage-after .panel {
+  background:#11191cef;border:1px solid #7b929961;border-top:2px solid var(--lime);box-shadow:0 16px 44px #090e12a3;
+}
+.stage-worlds .panel,.stage-pause .panel,.stage-loading .panel {animation:signature-panel .3s cubic-bezier(.2,.75,.22,1) both;}
+@keyframes signature-panel {from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.stage-worlds .panel .expanded-map {width:100%;max-height:29vh;object-fit:contain;background:#172624;}
+.atmosphere-row {display:flex;gap:5px;margin:0 0 14px;}
+.atmosphere-row button {min-height:36px;padding:7px 12px;}
+.atmosphere-row button[aria-pressed=true] {background:#d5fa5522;}
+.pause-lighting {display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.pause-lighting .setting-line {display:grid;align-content:start;gap:8px;text-align:left;}
+.stage-loading .panel {align-self:center;}
+.stage-loading progress {display:block;height:6px;width:100%;}
+.stage-after .panel {width:min(940px,calc(100vw - 36px));margin-top:92px;}
+.recap-grid {display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(15px,3vw,33px);}
+.recap-grid .stats {margin:0;}
+.recap-grid .stats dd {color:#e1f8b6;}
+.recap-places .expanded-map {width:100%;height:auto;max-height:28vh;object-fit:contain;background:#172624;}
+.recap-places h2 {font:750 .8rem var(--mono);letter-spacing:.06em;margin:15px 0 7px;color:#d2e6d9;}
+.recap-places ul {margin:0;padding:0;list-style:none;line-height:1.55;}
+.recap-places li {border-bottom:1px solid #9badab32;padding:2px 0;display:flex;justify-content:space-between;}
+.recap-places span {color:var(--lime);font:.72rem var(--mono);}
+.recap-places p {font-size:.83rem;}
+.recap-speed {margin:18px 0 0;color:#d5fa55;}
+.recap-speed figcaption {display:flex;justify-content:space-between;gap:6px;color:#c5d7d0;font-size:.76rem;margin-bottom:7px;}
+.recap-speed svg {display:block;width:100%;height:70px;border-left:1px solid #89a09c88;border-bottom:1px solid #89a09c88;background:linear-gradient(#d5fa5505,#d5fa5510);}
+.live-sync-bar {min-height:38px;gap:6px;background:rgba(12,19,24,var(--veil));}
+.live-sync-bar .live-identity {display:grid;grid-template-columns:auto 1fr;gap:0 7px;align-items:center;}
+.live-sync-bar .live-identity i {grid-row:span 2;margin:0;}
+.live-sync-bar .live-identity strong {letter-spacing:.12em;text-transform:uppercase;font-size:.73rem;}
+.live-sync-bar .live-identity small {color:#c3d2cd;font-size:.57rem;}
+.live-sync-bar button {min-width:28px;min-height:28px;}
+.live-facecam {aspect-ratio:16/10;}
+.live-measurements {background:rgba(14,21,25,var(--veil));padding:9px;}
+.live-metric {padding-left:6px;border-left:2px solid #ff9f92a8;}
+.live-metric-breathing {border-color:#86d8dfa8;}
+.live-measurements [role=status] {padding:6px 0 0;border-top:1px solid #84aa6961;font-size:.63rem;}
+@media(max-width:680px){
+  .stage-title .hero {max-width:calc(100vw - 42px);}
+  .stage-title .hero h1 {font-size:clamp(47px,12vw,75px);}
+  .recap-grid {grid-template-columns:1fr;}
+  .garage-spec {width:min(410px,calc(100vw - 52px));padding-top:26vh;}
+  .garage-orbit {inset:8% 0 auto;height:30vh;}
+  .atmosphere-row button {padding:6px 8px;}
+}

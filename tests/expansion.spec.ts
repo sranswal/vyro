@@ -1,0 +1,72 @@
+import { test,expect } from '@playwright/test';
+
+test('Neon District loads with the equipped coupe, route activities and a persistent discovery',async({page})=>{
+  const click=(name:string|RegExp)=>page.getByRole('button',{name,exact:typeof name==='string'}).click();
+  await page.goto('http://127.0.0.1:4318');
+  await click('Start');
+  await click(/^Garage/);
+  await click(/^METRO/);
+  await expect(page.getByRole('heading',{name:'METRO.'})).toBeVisible();
+  await click('Equip METRO');
+  await click(/^Garage/);
+  await click(/^RIFT/);
+  await expect(page.getByRole('heading',{name:'RIFT.'})).toBeVisible();
+  await click('Equip RIFT');
+  await click(/^Worlds/);
+  await click('Neon District');
+  await expect(page.getByRole('img',{name:'Map of Neon District roads and PitStops'})).toBeVisible();
+  await click('Drive Neon District');
+  await click('Use keyboard');
+  await click('Drive camera-free');
+  await click(/^Enter Neon District/);
+  await expect(page.locator('.cockpit-rift')).toBeVisible();
+  await click('Dismiss');
+  await page.keyboard.down('w');
+  await page.waitForTimeout(2100);
+  await page.keyboard.up('w');
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('vyro-driver-log')??'{}').landmarks)).toContain('neon/depot');
+  await page.keyboard.press('m');
+  await page.getByLabel('Destination').selectOption('market');
+  await click('Start Taxi Service');
+  await expect(page.getByRole('status').filter({hasText:'Taxi Service · Pick up at Midnight Terminal'})).toBeVisible();
+  await page.keyboard.press('m');
+  await expect(page.getByLabel('Destination')).toBeDisabled();
+  await click('Cancel activity');
+  await page.keyboard.press('m');
+  await click('Start Traffic Flow');
+  await expect(page.getByRole('status').filter({hasText:'Traffic Flow · 1/3'})).toBeVisible();
+  await page.keyboard.press('m');
+  await click('End drive');
+  await expect(page.getByRole('heading',{name:'AfterDrive'})).toBeVisible();
+  await expect(page.locator('.stage-after')).toContainText('RIFT · Neon District');
+  await page.reload();
+  await click('Start');
+  await expect(page.locator('.launch-menu .eyebrow')).toHaveText('Neon District · RIFT · 10 CR');
+});
+
+test('METRO drives in Neon District and keeps its own cabin and paint',async({page})=>{
+  const click=(name:string|RegExp)=>page.getByRole('button',{name,exact:typeof name==='string'}).click();
+  await page.goto('http://127.0.0.1:4318');
+  await click('Start');
+  await click(/^Garage/);
+  await click(/^METRO/);
+  await click('Papaya');
+  await click('Equip METRO');
+  await click(/^Worlds/);
+  await click('Neon District');
+  await click('Drive Neon District');
+  await click('Use keyboard');
+  await click('Drive camera-free');
+  await click(/^Enter Neon District/);
+  await expect(page.locator('.cockpit-metro')).toBeVisible();
+  await click('Dismiss');
+  await page.keyboard.press('F3');
+  const state=page.getByTestId('vehicle-state');
+  await page.keyboard.down('w');
+  try{
+    await expect.poll(async()=>Number(await state.getAttribute('data-speed'))).toBeGreaterThan(6);
+    await expect.poll(async()=>Number(await state.getAttribute('data-x'))).toBeGreaterThan(-211);
+  }finally{await page.keyboard.up('w');}
+  await page.keyboard.press('c');
+  await expect(page.locator('.chase-hud')).toBeVisible();
+});
