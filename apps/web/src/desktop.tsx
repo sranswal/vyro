@@ -210,7 +210,7 @@ function Desktop() {
     }
   }
 
-  async function openPairing() {
+  async function openPairing(expectedStage: Stage = 'pair') {
     const attempt = ++pairingAttempt.current;
     link.current?.close();
     link.current = undefined;
@@ -224,9 +224,12 @@ function Desktop() {
       if (link.current !== candidate) return;
       setPairing(candidate.state);
       setPairUrl(candidate.url);
-      if(candidate.state==='connected'&&run.current.stage==='pair')chooseInput('phone');
+      if(candidate.state==='connected'){
+        if(run.current.stage==='pair')chooseInput('phone');
+        if(run.current.stage==='pause')setPauseReason('Controller reconnected. Resume when ready.');
+      }
     },config?.controller??origin);
-    if (run.current.stage !== 'pair' || attempt !== pairingAttempt.current) return;
+    if (run.current.stage !== expectedStage || attempt !== pairingAttempt.current) return;
     link.current = candidate;
     candidate.onPause = () => {
       const state=run.current;
@@ -587,7 +590,7 @@ function Desktop() {
             }
           }
           else {
-            setPauseReason('Controller signal lost. Reconnect or switch to keyboard.');
+            setPauseReason('Controller signal lost. Waiting for automatic recovery. You can also pair again or switch to keyboard.');
             setStage('pause');
           }
         } else {
@@ -1079,7 +1082,11 @@ function Desktop() {
 
     {stage === 'pause' && <Card section={driveWorld.name} title="Drive paused">
       {pauseReason && <p role="status">{pauseReason}</p>}
-      {inputMode === 'phone' && <p className="sub">{pairingText[pairing]}</p>}
+      {inputMode === 'phone' && <p className="sub" role="status">{pairingText[pairing]}</p>}
+      {inputMode==='phone'&&pairing!=='connected'&&<div className="actions">
+        {pairing==='waiting'&&qr&&<img className="qr" src={qr} alt="New controller pairing QR code" />}
+        <Button secondary onClick={()=>void openPairing('pause')}>Pair phone again</Button>
+      </div>}
       <label className="setting-line">Driving profile <select value={settings.profile} onChange={event=>setSettings({...settings,profile:event.target.value as Profile})}>
         {Object.entries(profiles).map(([key,profile])=><option key={key} value={key}>{profile.title}</option>)}</select></label>
       {inputMode==='phone'&&<label className="setting-line">Phone menu controls <input type="checkbox" checked={phoneMenu} onChange={event=>{

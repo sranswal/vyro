@@ -98,6 +98,15 @@ test('controller pairs without accounts, reconnects and pauses the drive on loss
   await phoneContext.close();
   await expect(page.getByRole('heading', { name: 'Drive paused' })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Controller signal lost' })).toBeVisible();
+  const renewed=page.waitForResponse(res=>res.url().endsWith('/session')&&res.status()===201);
+  await page.getByRole('button',{name:'Pair phone again'}).click();
+  const next=await (await renewed).json();
+  await expect(page.getByAltText('New controller pairing QR code')).toBeVisible();
+  const replacement=await browser.newPage({viewport:{width:844,height:390}});
+  await replacement.goto('http://127.0.0.1:4319/controller.html#id='+next.id+'&pair='+next.pairSecret);
+  await expect(replacement.getByRole('status')).toContainText('Connected');
+  await expect(page.getByRole('button',{name:'Resume',exact:true})).toBeEnabled();
+  await replacement.close();
   await page.getByRole('button', { name: 'Switch to keyboard' }).click();
   await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeEnabled();
 });
@@ -143,6 +152,7 @@ test('motion mode captures a neutral orientation and recalibrates analog steerin
   await page.goto('http://127.0.0.1:4319/controller.html');
   await page.getByRole('button', { name: 'Enable tilt' }).click();
   await expect(page.getByText('Motion steering', { exact: true })).toBeVisible();
+  await expect(page.getByRole('img',{name:'Tilt steering wheel'})).toBeVisible();
   const tilt = (gamma: number) => page.evaluate(angle => {
     window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: 38, gamma: angle }));
   }, gamma);

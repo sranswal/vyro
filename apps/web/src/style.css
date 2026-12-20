@@ -211,3 +211,12 @@ kbd { display: inline-block; min-width: 1.55em; text-align: center; border: 1px 
  .controller .touch-pad { height:clamp(72px,27dvh,155px); }
  .controller .wheel-panel .eyebrow { text-align:center; }
 }
+
+.controller-header { flex-wrap:wrap; }
+.steering-modes { display:inline-flex; border:1px solid #82927a; border-radius:5px; overflow:hidden; }
+.controller .steering-modes button { border:0; border-radius:0; padding-inline:13px; }
+.controller .steering-modes button[aria-pressed="true"] { color:#161b10; background:var(--lime); }
+.controller-actions button { display:inline-flex; align-items:center; gap:6px; }
+.controller-actions button span { font-weight:900; color:var(--lime); }
+.controller[data-steering=motion] .touch-pad { display:flex; }
+.controller[data-steering=motion] .touch-pad > span { visibility:hidden; }

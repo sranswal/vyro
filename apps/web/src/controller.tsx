@@ -49,6 +49,7 @@ function Controller() {
   const tilt = useRef<{ value?: number; center?: number; at: number }>({ at: 0 });
   const steering = useRef(0);
   const touch = useRef<number | null>(null);
+  const retryLink = useRef<() => void>(() => {});
 
   useEffect(() => {
     let socket: WebSocket | undefined;
@@ -57,6 +58,7 @@ function Controller() {
     let driving=false;
     let active = true;
     let pendingPing = 0;
+    let openedAt = 0;
     let lastRtt:number|undefined, jitter=0, sensorCount=0, sensorWindow=performance.now();
     let sequence = 0;
     let retries = 0;
@@ -69,6 +71,9 @@ function Controller() {
     };
     function open() {
       if (!key || !active) return;
+      clearTimeout(retry);
+      openedAt=performance.now();
+      pendingPing=0;
       socket = wire(location.origin);
       socket.onopen = () => socket?.send(JSON.stringify({ type: 'auth', role: 'controller', ...key }));
       socket.onmessage = event => {
@@ -108,6 +113,7 @@ function Controller() {
         if (!active) return;
         setLatency(undefined);
         if (event.code === 4004 || (event.code === 4001 && retries >= 4)) {
+          key=undefined;
           forgetPairing();
           setStatus('Pairing ended. Scan a new code.');
           return;
@@ -117,6 +123,25 @@ function Controller() {
         retry = window.setTimeout(open, Math.min(1000 + retries * 400, 4000));
       };
     }
+    function retryNow() {
+      if(!key||driving||!active)return;
+      clearTimeout(retry);
+      if(socket?.readyState===WebSocket.CLOSING)return;
+      if(socket&&socket.readyState!==WebSocket.CLOSED){
+        socket.onclose=null;
+        socket.onmessage=null;
+        socket.onopen=null;
+        socket.close();
+      }
+      ready=false;
+      reset();
+      setStatus('Reconnecting');
+      open();
+    }
+    retryLink.current=retryNow;
+    const restore=()=>{if(!document.hidden&&socket?.readyState===WebSocket.CLOSED)retryNow();};
+    window.addEventListener('online',restore);
+    document.addEventListener('visibilitychange',restore);
     if (initial) open();
     const update = () => {
       const current = settings.current;
@@ -136,7 +161,11 @@ function Controller() {
     };
     const timer = window.setInterval(update, 32);
     const ping = window.setInterval(() => {
-      if (ready && socket?.readyState === WebSocket.OPEN) {
+      if ((!ready && performance.now()-openedAt>6500) || (pendingPing && performance.now()-pendingPing>5200)){
+        if(socket&&socket.readyState<WebSocket.CLOSING)socket.close();
+        return;
+      }
+      if (ready && !pendingPing && socket?.readyState === WebSocket.OPEN) {
         pendingPing = performance.now();
         socket.send('{"type":"ping"}');
       }
@@ -172,6 +201,8 @@ function Controller() {
     document.addEventListener('visibilitychange', reset);
     return () => {
       active = false;
+      window.removeEventListener('online',restore);
+      document.removeEventListener('visibilitychange',restore);
       clearTimeout(retry);
       clearInterval(timer);
       clearInterval(ping);
@@ -223,9 +254,10 @@ function Controller() {
   return <main className="controller" data-steering={mode}>
     <header className="controller-header">
       <div className="connection" role="status"><i className={status === 'Connected' ? 'on' : ''} />{status}{latency !== undefined && <span>{latency} ms relay RTT</span>}</div>
+      {initial&&!connected&&!status.startsWith('Pairing ended')&&<button className="outline" onClick={()=>retryLink.current()}>Retry connection</button>}
     </header>
     {!connected&&<p className="controller-link-note">
-      {initial?'Keep this page open to reconnect. Start a new pairing from VYRO if the session has ended.':'Open VYRO on your computer and scan the code from Choose your wheel to enable the pedals.'}
+      {status.startsWith('Pairing ended')?'Scan a new code from the paused game.':initial?'Keep this page open to reconnect. Start a new pairing from VYRO if the session has ended.':'Open VYRO on your computer and scan the code from Choose your wheel to enable the pedals.'}
     </p>}
     <div className="controller-main">
       <div className="wheel-panel">
@@ -234,7 +266,7 @@ function Controller() {
           <span>LEFT</span><div className="tilt-track"><i style={{left:`${50+steer*43}%`}} /></div><span>RIGHT</span>
         </div>}
         <div className="touch-pad" role={mode==='touch'?'slider':'img'} aria-label={mode==='touch'?'Touch steering area':'Tilt steering wheel'} tabIndex={mode==='touch'?0:-1}
-          aria-valuemin={-100} aria-valuemax={100} aria-valuenow={Math.round(steer*100)}
+          aria-valuemin={mode==='touch'?-100:undefined} aria-valuemax={mode==='touch'?100:undefined} aria-valuenow={mode==='touch'?Math.round(steer*100):undefined}
           aria-valuetext={Math.abs(steer)<.015?'Centered':Math.round(Math.abs(steer)*100)+'% '+(steer<0?'left':'right')}
           onKeyDown={event=>{
             if(mode!=='touch'||!['ArrowLeft','ArrowRight','Home','End','ArrowUp','ArrowDown'].includes(event.key))return;
@@ -257,8 +289,8 @@ function Controller() {
           <span>‹</span><div className="virtual-wheel" aria-hidden="true" style={{ transform: `rotate(${steer * 104}deg)` }}><i /><b /></div><span>›</span>
         </div>
         <div className="controller-actions" aria-label="Driving controls">
-      <button className="outline" disabled={status !== 'Connected'} onClick={() => { controls.current.pause = true; }}>Pause / Resume</button>
-        <button className="outline" disabled={status!=='Connected'} onClick={()=>{controls.current.camera=true;}}>Change camera</button>
+      <button className="outline" aria-label="Pause / Resume" disabled={!connected} onClick={() => { controls.current.pause = true; }}><span aria-hidden="true">Ⅱ</span> Pause</button>
+        <button className="outline" disabled={status!=='Connected'} onClick={()=>{controls.current.camera=true;}} aria-label="Change camera"><span aria-hidden="true">◉</span> Camera</button>
         <button className="outline" disabled={status!=='Connected'}
           onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);controls.current.handbrake=true;}}
           onPointerUp={()=>{controls.current.handbrake=false;}} onPointerCancel={()=>{controls.current.handbrake=false;}}
@@ -267,13 +299,16 @@ function Controller() {
           onKeyUp={event=>{if(event.code==='Space'||event.code==='Enter'){event.preventDefault();controls.current.handbrake=false;}}} onBlur={()=>{controls.current.handbrake=false;}}>Handbrake</button>
         </div>
         <div className="controller-tools">
-          <button className="outline" onClick={() => {
-            if (mode === 'motion') {
+          <div className="steering-modes" role="group" aria-label="Steering mode">
+            <button className="outline" aria-label="Use touch" aria-pressed={mode==='touch'} onClick={()=>{
               setMode('touch');
               setFeedback('');
-              controls.current.steering = 0;
-            } else void enableTilt();
-          }}>{mode === 'motion' ? 'Use touch' : 'Enable tilt'}</button>
+              controls.current.steering=0;
+            }}>Touch</button>
+            <button className="outline" aria-label="Enable tilt" aria-pressed={mode==='motion'} onClick={()=>{
+              if(mode!=='motion')void enableTilt();
+            }}>Tilt</button>
+          </div>
           {mode === 'motion' && <button className="outline" onClick={() => {
             tilt.current.center = tilt.current.value;
             setFeedback('Steering centered.');
