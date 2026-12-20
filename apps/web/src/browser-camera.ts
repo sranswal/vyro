@@ -1,3 +1,4 @@
+import { loopbackFrameWindow } from '../../../packages/protocol.ts';
 import type { SensingEvent } from '../../../packages/adaptive-engine.ts';
 
 export type WebRuntime={relay:string;controller:string;capture?:string};
@@ -29,6 +30,11 @@ export class BrowserCamera{
   private frameId=0;
   private pending=0;
   private last=0;
+  private firstCallback?:number;
+  private previousCallback?:number;
+  private callbacks=0;
+  private longestCallbackGap=0;
+  private skipped=0;
   private deadline?:number;
   private cancel=new AbortController();
   private packing?:Worker;
@@ -43,14 +49,14 @@ export class BrowserCamera{
   }
 
   async start(device:string,processor:string|undefined,expressions:boolean,waves:boolean,onStream:(stream:MediaStream)=>void,
-    upload?:{invite:string;adult:true;uploadConsent:true}){
+    upload?:{invite:string;adult:true;uploadConsent:true},extended=false){
     const endpoint=processorEndpoint(processor);
     if(processor&&!endpoint||endpoint?.remote&&(!upload?.adult||!upload.uploadConsent||!upload.invite||this.format!=='jpeg'))
       throw Error('Remote Human Sync needs a pilot invitation and explicit upload consent.');
     const origin=endpoint?.url;
     const reserve=async()=>{
       const session=await fetch(new URL('/consent',origin),{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({consent:true,expressions,waves,format:this.format,...upload}),
+        body:JSON.stringify({consent:true,expressions,waves,extended,format:this.format,...upload}),
         credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.any([this.cancel.signal,AbortSignal.timeout(6000)])});
       if(!session.ok)throw Error(session.status===429?'The processor is at capacity.':'The processor could not authorize this session.');
       const result=await session.json();
@@ -118,7 +124,13 @@ export class BrowserCamera{
         this.publish({type:'processor',phase:'connected'});
         this.pump(socket);
       }else if(payload.type==='frame-ack') this.pending=Math.max(0,this.pending-1);
-      else this.publish(payload);
+      else if(payload.type==='transport'){
+        const elapsed=(this.previousCallback??0)-(this.firstCallback??0);
+        this.publish({...payload,cameraModeFps:this.stream?.getVideoTracks()[0]?.getSettings().frameRate,
+          cameraCallbackFps:elapsed>0?(this.callbacks-1)*1000/elapsed:undefined,
+          cameraGapMs:this.longestCallbackGap,browserSkipped:this.skipped});
+        this.longestCallbackGap=0;
+      }else this.publish(payload);
     };
   }
 
@@ -129,11 +141,15 @@ export class BrowserCamera{
       this.pump(socket);
       // Video callbacks follow camera frames, not the display cadence. A 29 ms throttle
       // discards valid 30 FPS frames when compositor callbacks alternate short/long intervals.
-      // One frame's processing can exceed the camera's 33 ms interval. Keep a
-      // second RGBA frame in flight, while bounding both queues.
+      // Processing and packing can span multiple camera intervals. Bound the local
+      // in-flight window consistently with the relay to absorb transient delays.
+      this.firstCallback??=now;
+      if(this.previousCallback!==undefined)this.longestCallbackGap=Math.max(this.longestCallbackGap,now-this.previousCallback);
+      this.previousCallback=now;
+      this.callbacks++;
       const raw=this.format==='rgba-loopback';
-      if(this.pending>=(raw?2:4)||(!raw&&(this.packingPending>0||this.encoding))||now-this.last<12||socket.readyState!==WebSocket.OPEN||
-        socket.bufferedAmount>(raw?640*480*4+8:150*1024))return;
+      if(this.pending>=(raw?loopbackFrameWindow:4)||(!raw&&(this.packingPending>0||this.encoding))||(!raw&&now-this.last<12)||socket.readyState!==WebSocket.OPEN||
+        socket.bufferedAmount>(raw?640*480*4+8:150*1024)){this.skipped++;return;}
       const {videoWidth:w,videoHeight:h}=this.video;
       if(!w||!h)return;
       const timestamp=Math.round((performance.timeOrigin+(metadata.captureTime??metadata.presentationTime??now))*1000);

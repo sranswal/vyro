@@ -10,10 +10,12 @@ type Subject = 'missing' | 'multiple';
 export type Signal = { id?:string; kind:Kind; value:number; confidence:number; stable:boolean;
   source?:'smartspectra-camera'|'smartspectra-custom-input'; sampledAt?:number; intervalMs?:number;
   timestampBasis?:'sdk-epoch'|'sdk-packet-relative' };
-export type SensingEvent = {type:'signal';signal:Signal}|{type:'smile'}|{type:'capture';phase:'running'}|{type:'processor';phase:'connected'}|
+export type ObservationKind='rmssd'|'sdnn'|'abdomen'|'eda'|'blink'|'talking';
+export type SensingEvent = {type:'observation';kind:ObservationKind;value:number}| {type:'signal';signal:Signal}|{type:'smile'}|{type:'capture';phase:'running'}|{type:'processor';phase:'connected'}|
   {type:'wave';trace:{kind:Kind;points:number[];at:number}}|
   {type:'transport';frames:number;rejected:number;bytes:number;durationMs:number;meanIngestMs:number;forwarded:number;dropped:number;
-    format:'RGBA'|'RGB';workerCpuMs:number;workerRssBytes:number}|
+    format:'RGBA'|'RGB';workerCpuMs:number;workerRssBytes:number;
+    cameraModeFps?:number;cameraCallbackFps?:number;cameraGapMs?:number;browserSkipped?:number}|
   {type:'metric-quality';kind:Kind;text:string;invalidate?:boolean}|
   {type:'quality';text:string}|{type:'status';text:string;valid:boolean;failed?:boolean;failure?:'camera'|'processor';code?:number;blocked?:Kind;subject?:Subject};
 export type SpacingDecision = { id:string; measurementId:string; sampledAt:number; at:number; target:number };
@@ -106,6 +108,7 @@ export class AdaptiveWorld {
   }
 
   get progress() {
+    if(this.sealed)return 1;
     const track=this.tracks.get('pulse');
     return track&&this.fresh(track)?this.baselineProgress:0;
   }
@@ -116,7 +119,7 @@ export class AdaptiveWorld {
       return track&&this.fresh(track)?track.count>this.baselinePulseCount?'Live measurement available':'Baseline ready':
         'Measurement temporarily unavailable';
     if(this.progress>=1)return 'Baseline ready';
-    if(this.checked&&(!this.eligible||this.blocked==='pulse'||this.poorQuality.has('pulse')))return 'Signal quality insufficient';
+    if(this.checked&&(!this.eligible||this.blocked==='pulse'||(track!==undefined&&this.poorQuality.has('pulse'))))return 'Signal quality insufficient';
     return 'Baseline acquisition';
   }
 
@@ -231,7 +234,9 @@ export class AdaptiveWorld {
     this.available=profile==='adaptive'&&pulse?.locked!==undefined&&pulse.count>this.baselinePulseCount&&this.fresh(pulse);
     if(this.available)this.activeSeconds+=dt;
     let reason=profile==='standard'?'Standard profile':
-      this.available?'Within baseline band':'No fresh calibrated signal';
+      pulse?.locked===undefined?'Pulse baseline required':
+      pulse.count<=this.baselinePulseCount?'Waiting for a post-baseline pulse':
+      this.available?'Within baseline band':'Post-baseline pulse unavailable';
     if(profile!==this.previousProfile){
       this.filtered=0;this.target=0;this.previousDecision=-Infinity;
       this.decision=undefined;

@@ -20,10 +20,11 @@ process.on('message',message=>{
       const {decodeMetrics,presage}=require('@smartspectra/node-sdk/messages');
       const requestedMetrics=[MetricType.PULSE_RATE,MetricType.BREATHING_RATE];
       if(message.waves)requestedMetrics.push(MetricType.CHEST_BREATHING,MetricType.ARTERIAL_PRESSURE_TRACE);
+      if(message.extended)requestedMetrics.push(MetricType.HRV,MetricType.ABDOMEN_BREATHING,MetricType.EDA_TRACE,MetricType.BLINKING,MetricType.TALKING);
       if(message.expressions)requestedMetrics.push(MetricType.EXPRESSIONS);
       sdk=new SmartSpectraSDK({apiKey:message.key,requestedMetrics,enableTelemetry:false,enableAccumulatedOutput:false,logLevel:SmartSpectraLogLevel.kNone});
       const adapter=createAdapter({decodeMetrics,codes:ValidationCode,processing:ProcessingStatus,happy:presage.smartspectra.ExpressionType.HAPPY,
-        expressions:message.expressions,waves:message.waves,report:value=>{if(!closing)tell(value);},source:'smartspectra-custom-input'});
+        expressions:message.expressions,extended:message.extended,waves:message.waves,report:value=>{if(!closing)tell(value);},source:'smartspectra-custom-input'});
       sdk.on('metrics',adapter.metrics);
       sdk.on('validationStatus',adapter.updateValidation);
       sdk.on('processingStatus',adapter.updateProcessing);

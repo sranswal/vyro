@@ -2,6 +2,7 @@ export type DriveInput = { steering: number; throttle: number; brake: number; ha
 export type ControlFrame = DriveInput & { type: 'input'; sequence: number; timestamp: number; pause: boolean; camera?:boolean };
 export const neutral: DriveInput = { steering: 0, throttle: 0, brake: 0 };
 export const controllerTimeout = 700;
+export const loopbackFrameWindow = 3;
 export const tokenPattern = /^[A-Za-z0-9_-]{32}$/;
 export const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 

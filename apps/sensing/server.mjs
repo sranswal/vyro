@@ -1,3 +1,4 @@
+import { loopbackFrameWindow } from '../../packages/protocol.ts';
 import { createServer } from 'node:http';
 import { fork } from 'node:child_process';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -49,7 +50,7 @@ const server=createServer((req,res)=>{
     if(!local&&(intent.format!=='jpeg'||intent.uploadConsent!==true||intent.adult!==true||typeof intent.invite!=='string'||
         !timingSafeEqual(digest(intent.invite),inviteDigest)))return void res.writeHead(403).end();
     if(worker||reservation&&reservation.expires>Date.now())return void res.writeHead(429).end();
-    reservation={token:randomBytes(24).toString('base64url'),expires:Date.now()+12000,expressions:intent.expressions,waves:intent.waves,format:intent.format};
+    reservation={token:randomBytes(24).toString('base64url'),expires:Date.now()+12000,expressions:intent.expressions,extended:intent.extended===true,waves:intent.waves,format:intent.format};
     res.writeHead(201,{'Content-Type':'application/json'});
     res.end(JSON.stringify({token:reservation.token}));
   });
@@ -101,14 +102,14 @@ server.on('upgrade',(req,socket,head)=>{
           if(event.type==='initialized')initialized=true;
           tell(event);
         });
-        child.send({type:'init',key,expressions:pending.expressions,waves:pending.waves,format:pending.format});
+        child.send({type:'init',key,expressions:pending.expressions,extended:pending.extended,waves:pending.waves,format:pending.format});
         return;
       }
       if(!binary||data.length<12)return ws.close(1008,'Invalid frame');
       const now=Date.now();
       if(now-frameWindow>=1000){frameWindow=now;frameCount=0;}
       if(++frameCount>40)return ws.close(1008,'Frame limit');
-      if(!initialized||pendingFrames>=(pending.format==='rgba-loopback'?2:local?1:4)||!child.connected){tell({type:'frame-ack'});return;}
+      if(!initialized||pendingFrames>=(pending.format==='rgba-loopback'?loopbackFrameWindow:local?1:4)||!child.connected){tell({type:'frame-ack'});return;}
       const timestamp=Number(data.readBigUInt64BE(0));
       if(!Number.isSafeInteger(timestamp)||timestamp<=previous||timestamp/1000<now-4000||timestamp/1000>now+1000){tell({type:'frame-ack'});return;}
       if(pending.format==='rgba-loopback'?data.length!==rgbaLength:data.length>jpegLimit||data[8]!==255||data[9]!==216)

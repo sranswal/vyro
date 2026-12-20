@@ -71,7 +71,7 @@ export function LiveSync({stream,active,processing,view,trace,stop,observedSpaci
   if(!active)return null;
   const telemetry=(layout.mode==='streamer'||layout.mode==='telemetry')&&processing&&!layout.collapsed;
   const visible=layout.mode!=='immersive'&&layout.mode!=='private';
-  const readings=sample.readings.filter(reading=>layout[reading.kind]);
+  const metrics=(['pulse','breathing'] as const).filter(kind=>layout[kind]);
   return <aside className={`live-sync live-${layout.corner}`} aria-label="LiveSync" onKeyDown={event=>{
     if(event.key==='Escape'&&options){event.stopPropagation();setOptions(false);optionsButton.current?.focus();}
   }} style={{width:layout.size, '--veil':layout.opacity} as React.CSSProperties}>
@@ -81,15 +81,15 @@ export function LiveSync({stream,active,processing,view,trace,stop,observedSpaci
       <button onClick={stop} aria-label="Stop camera">■</button>
     </div>
     {visible&&showFace&&stream&&<div className="live-facecam"><video ref={video} muted playsInline aria-label="Local webcam preview" className={layout.mirror?'mirrored':''} /></div>}
-    {telemetry&&(readings.length>0||observedSpacing)&&<div className="live-measurements">
-      {readings.map(reading=>{
-        const {kind}=reading;
+    {telemetry&&(metrics.length>0||observedSpacing)&&<div className="live-measurements">
+      {metrics.map(kind=>{
+        const reading=sample.readings.find(item=>item.kind===kind);
         const wave=sample.waves.find(item=>item.kind===kind);
         const isPulse=kind==='pulse';
         return <div key={kind} className={`live-metric live-metric-${kind}`}>
           <span>{isPulse?'Pulse':'Breathing'}</span>
-          <strong data-testid={'livesync-'+kind}>{Math.round(reading.value)} <small>{isPulse?'BPM':'/MIN'}</small></strong>
-          {layout.waveforms&&wave&&<Waveform values={wave.points} label={isPulse?'Live relative pulse waveform':'Live chest motion waveform'} color={isPulse?'#ff9a8c':'#78dce3'} />}
+          {reading?<strong data-testid={'livesync-'+kind}>{Math.round(reading.value)} <small>{isPulse?'BPM':'/MIN'}</small></strong>:<small>Waiting for a fresh reading</small>}
+          {reading&&layout.waveforms&&wave&&<Waveform values={wave.points} label={isPulse?'Live relative pulse waveform':'Live chest motion waveform'} color={isPulse?'#ff9a8c':'#78dce3'} />}
         </div>;
       })}
       {observedSpacing&&<p role="status" data-testid="livesync-status">Traffic spacing adjusted</p>}

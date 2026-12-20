@@ -33,6 +33,7 @@ parentPort.on('message', ({ data }) => {
     const { SmartSpectraSDK, CameraSelection, MetricType, ValidationCode, ProcessingStatus, SmartSpectraLogLevel } = require('@smartspectra/node-sdk');
     const { decodeMetrics, presage } = require('@smartspectra/node-sdk/messages');
     const requestedMetrics = [MetricType.BREATHING_RATE, MetricType.PULSE_RATE,MetricType.CHEST_BREATHING,MetricType.ARTERIAL_PRESSURE_TRACE];
+    if(data.extended)requestedMetrics.push(MetricType.HRV,MetricType.ABDOMEN_BREATHING,MetricType.EDA_TRACE,MetricType.BLINKING,MetricType.TALKING);
     if (data.expressions) requestedMetrics.push(MetricType.EXPRESSIONS);
     sdk = new SmartSpectraSDK({
       apiKey: data.key,
@@ -42,7 +43,7 @@ parentPort.on('message', ({ data }) => {
       logLevel: SmartSpectraLogLevel.kNone,
     });
     const adapter = createAdapter({ decodeMetrics, codes: ValidationCode, processing: ProcessingStatus,
-      happy: presage.smartspectra.ExpressionType.HAPPY, expressions: data.expressions,
+      happy: presage.smartspectra.ExpressionType.HAPPY, expressions: data.expressions,extended:data.extended,
       report: value => { if (!closing) report(value); } });
     sdk.on('processingStatus', adapter.updateProcessing);
     sdk.on('validationStatus', adapter.updateValidation);

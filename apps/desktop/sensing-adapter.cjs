@@ -9,7 +9,7 @@ function timestampMillis(value, now) {
   return now - timestamp > 8000 || timestamp - now > 1000 ? undefined : timestamp;
 }
 
-function createAdapter({ decodeMetrics, codes, processing, happy, expressions, waves=true, report, clock = Date.now, source = 'smartspectra-camera' }) {
+function createAdapter({ decodeMetrics, codes, processing, happy, expressions, extended=false, waves=true, report, clock = Date.now, source = 'smartspectra-camera' }) {
   const sent = new Map();
   const invalidated = new Map();
   const seenMetrics = new Set();
@@ -22,6 +22,8 @@ function createAdapter({ decodeMetrics, codes, processing, happy, expressions, w
   const issues = new Map();
   let decodeFailed = false;
   let lastWave = 0;
+  const observationTimes = new Map();
+  const detectionStates = new Map();
 
   function resolveTimestamp(value, packetTimestamp, now) {
     const raw = Number(value), packet = Number(packetTimestamp);
@@ -62,7 +64,7 @@ function createAdapter({ decodeMetrics, codes, processing, happy, expressions, w
     const partial=code===codes.kChestNotVisible;
     const valid = code === codes.kOk||partial;
     const subject=code===codes.kMultipleFacesFound?'multiple':code===codes.kNoFaceFound?'missing':undefined;
-    if (!valid) smile = false;
+    if (!valid) { smile = false; detectionStates.clear(); }
     report({ type: 'status', valid, code, subject, blocked:partial?'breathing':undefined, text: subject==='multiple'?'Keep only one person in view.':
       subject==='missing'?'Move into view and face the camera.':code===codes.kOk ? 'Camera aligned. Waiting for steady readings.' :
       typeof hint === 'string' && hint.trim() ? hint.slice(0,160) : 'Center your face and adjust the lighting.' });
@@ -125,6 +127,36 @@ function createAdapter({ decodeMetrics, codes, processing, happy, expressions, w
         if(!tail||tail.length<3)continue;
         const time=resolveTimestamp(tail.at(-1).timestamp,packetTimestamp,now);
         if(time&&now-time.time<=2500)report({type:'wave',trace:{kind,at:time.time,points:tail.filter((_,index)=>index%2===0).map(sample=>sample.value)}});
+      }
+    }
+    if(extended){
+      const observe=(kind,sample,measurement)=>{
+        if(!sample?.stable||!Number.isFinite(measurement))return;
+        const time=resolveTimestamp(sample.timestamp,packetTimestamp,now)?.time;
+        if(time===undefined||time<=(observationTimes.get(kind)??0))return;
+        observationTimes.set(kind,time);
+        const eventCount=kind==='blink'||kind==='talking';
+        if(eventCount){
+          const active=measurement===1;
+          const previous=detectionStates.get(kind);
+          detectionStates.set(kind,active);
+          measurement=active&&previous===false?1:0;
+        }
+        report({type:'observation',kind,value:measurement});
+      };
+      const hrv=value?.cardio?.hrv?.at(-1);
+      if(hrv?.confidence>=55&&hrv.confidence<=100){
+        if(hrv.rmssd>0)observe('rmssd',hrv,hrv.rmssd);
+        if(hrv.sdnn>0)observe('sdnn',hrv,hrv.sdnn);
+      }
+      const abdomen=value?.breathing?.lowerTrace?.at(-1);
+      if(!partial)observe('abdomen',abdomen,abdomen?.value);
+      const eda=value?.eda?.trace?.at(-1);
+      observe('eda',eda,eda?.value);
+      for(const [kind,series] of [['blink',value?.face?.blinking],['talking',value?.face?.talking]]){
+        for(const sample of series??[]){
+          if(typeof sample.detected==='boolean')observe(kind,sample,Number(sample.detected));
+        }
       }
     }
     if (!expressions) return;

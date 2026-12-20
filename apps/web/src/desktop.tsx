@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import QRCode from 'qrcode';
-import { AdaptiveWorld, profiles, type Kind, type Profile, type SensingEvent } from '../../../packages/adaptive-engine.ts';
+import { AdaptiveWorld, profiles, type Kind, type ObservationKind, type Profile, type SensingEvent } from '../../../packages/adaptive-engine.ts';
 import { aurelia, type Place } from '../../../packages/aurelia.ts';
 import {worlds,type WorldId} from '../../../packages/worlds.ts';
 import {cosmetic,creditRewards,emptyLog,parseDriverLog} from '../../../packages/activities.ts';
@@ -28,7 +28,7 @@ declare global {
       fullscreen: () => Promise<void>;
       quit: () => Promise<void>;
       copyPairing: (url: string) => Promise<boolean>;
-      startSensing: (expressions: boolean) => Promise<boolean>;
+      startSensing: (expressions: boolean, extended?:boolean) => Promise<boolean>;
       stopSensing: () => Promise<void>;
       onSensing: (callback: (data: SensingEvent) => void) => () => void;
     };
@@ -108,6 +108,9 @@ function Desktop() {
   const [shareTrends, setShareTrends] = useState(false);
   const [perf, setPerf] = useState({ fps:0, frame:0, draw:0, calls:0, triangles:0 });
   const [sensing, setSensing] = useState(false);
+  const [extended,setExtended]=useState(false);
+  const extendedRequested=useRef(false);
+  const extra=useRef<Partial<Record<ObservationKind,{low:number;high:number;total:number;count:number}>>>({});
   const [expressions, setExpressions] = useState(false);
   const [cameraText, setCameraText] = useState('');
   const [cameraRequest,setCameraRequest]=useState<'sensing'|'preview'>();
@@ -183,7 +186,7 @@ function Desktop() {
   }
 
   function endDrive() {
-    setRecapObservations(adaptive.current.readings.filter(reading=>reading.valid));
+    setRecapObservations(adaptive.current.readings.filter(reading=>reading.count>0));
     stopCamera();
     link.current?.close();
     link.current = undefined;
@@ -250,6 +253,8 @@ function Desktop() {
     drive.current = new FreeDrive(vehicles[selected.id],selected.paint,selectedWorld);
     setSummary(false);
     setRecapObservations([]);
+    extra.current={};
+    extendedRequested.current=false;
     setGoal(undefined);
     setModel({...blank,...selectedWorld.spawn});
     adaptive.current = new AdaptiveWorld();
@@ -331,7 +336,8 @@ function Desktop() {
     setStage('baseline');
     try {
       if(window.vyro&&mode==='sensing'){
-        const ok = await window.vyro.startSensing(expressions);
+        extendedRequested.current ||= extended;
+        const ok = await window.vyro.startSensing(expressions,extended);
         if (!ok && senseActive.current) {
           stopCamera();
           setSyncLink('disconnected');
@@ -347,10 +353,11 @@ function Desktop() {
           if(browserCamera.current===camera)receiveSensing(event);
         },remote?'jpeg':'rgba-loopback');
         try{
+          if(mode==='sensing')extendedRequested.current ||= extended;
           await camera.start(device,endpoint?.url.origin,expressions,faceWaves,source=>{
             setStream(source);
             void navigator.mediaDevices.enumerateDevices().then(items=>setDevices(items.filter(item=>item.kind==='videoinput'))).catch(()=>{});
-          },upload);
+          },upload,mode==='sensing'&&extended);
           if(mode==='preview'&&senseActive.current)setStage('tutorial');
         }catch(error){
           if(browserCamera.current===camera)receiveSensing({type:'status',valid:false,failed:true,
@@ -486,8 +493,18 @@ function Desktop() {
     } else if(event.type==='transport'){
       const {type:_type,...summary}=event;
       transport.current=summary;
+    } else if(event.type==='observation'){
+      if(extendedRequested.current&&Number.isFinite(event.value)){
+        const summary=extra.current[event.kind]??{low:event.value,high:event.value,total:0,count:0};
+        summary.low=Math.min(summary.low,event.value);
+        summary.high=Math.max(summary.high,event.value);
+        summary.total+=event.value;summary.count++;
+        extra.current[event.kind]=summary;
+      }
     } else if (event.type === 'signal') {
-      if(adaptive.current.ingest(event.signal, run.current.stage === 'baseline')){
+      const calibrating=run.current.stage==='baseline';
+      if(adaptive.current.ingest(event.signal,calibrating)){
+        if(calibrating)adaptive.current.sealBaseline();
         delete metricQuality.current[event.signal.kind];
         setQualityNote('');
       }
@@ -634,7 +651,8 @@ function Desktop() {
       const scene: SceneMode = state.stage==='garage'?'garage':state.stage==='pit'?'pit':
         running||state.stage==='pause'?state.view:'preview';
       const renderedDrive = ['drive','pause','pit','loading','after'].includes(state.stage) ? current : state.previewDrive;
-      const interval=running?1000/state.settings.fps:1000/30;
+      // Keep the calibration backdrop responsive without competing with camera frame packing.
+      const interval=running?1000/state.settings.fps:1000/(state.stage==='baseline'?12:30);
       if(interval!==renderInterval){renderInterval=interval;nextRender=now;}
       if (now+1.2>=nextRender && state.stage!=='loading') {
         nextRender=Math.max(nextRender+interval,now);
@@ -802,7 +820,7 @@ function Desktop() {
     adaptive.current=new AdaptiveWorld();
     evidence.current=undefined;
     setBenchmark(undefined);
-    setModel({...blank,...selectedWorld.spawn});setSummary(false);setRecapObservations([]);setGoal(undefined);setShareTrends(false);
+    setModel({...blank,...selectedWorld.spawn});setSummary(false);setRecapObservations([]);extra.current={};extendedRequested.current=false;setGoal(undefined);setShareTrends(false);
     navigate('menu');
   }
   function exportSummary(){
@@ -810,10 +828,10 @@ function Desktop() {
       durationSeconds:Math.round(telemetry.seconds),averageKmh:telemetry.seconds?Math.round(distance/telemetry.seconds*36)/10:0,
       contacts:telemetry.collisions,discoveries:driveWorld.places.filter(location=>telemetry.discovered.has(location.id)).map(location=>location.name),
       pitStops:telemetry.pitVisits.size,roadsideBreaks:telemetry.roadsideBreaks,events:telemetry.events,humanSyncSeconds:Math.round(adaptive.current.activeSeconds),
-      profile:settings.profile,peakExtraGapMetres:Math.round(adaptive.current.peakExtraGap*100)/100,
+      profile:settings.profile,pulseEligibleDriveSeconds:Math.round(adaptive.current.activeSeconds),peakExtraGapMetres:Math.round(adaptive.current.peakExtraGap*100)/100,
       adaptationDecisions:adaptive.current.decisions,actualTrafficSpacingEvents:telemetry.spacingEvents,signalAvailabilitySeconds:Math.round(adaptive.current.presentSeconds),
       signalObservedSeconds:Math.round(adaptive.current.observedSeconds),signalInterruptions:adaptive.current.interruptions,
-      ...(shareTrends?{observations:recapObservations.map(({kind,baseline,low,high})=>({kind,baseline,low,high}))}:{})};
+      ...(shareTrends?{extendedObservations:extra.current,observations:recapObservations.map(({kind,baseline,low,high})=>({kind,baseline,low,high}))}:{})};
     downloadJson('vyro-afterdrive.json',payload);
   }
   const fallback = !graphics && <div className="graphics-warning" role="alert">3D graphics are unavailable. VYRO needs WebGL 2.</div>;
@@ -942,6 +960,8 @@ function Desktop() {
       </details>}
       {cameraRequest==='sensing'&&(window.vyro||browserCanSense) && <label className="setting-line">Smile to mark the view <input type="checkbox" checked={expressions} onChange={event => setExpressions(event.target.checked)} /></label>}
       {cameraRequest==='sensing'&&browserCanSense&&<label className="setting-line">Include supported waveforms <input type="checkbox" checked={faceWaves} onChange={event=>setFaceWaves(event.target.checked)}/></label>}
+      {cameraRequest==='sensing'&&<label className="setting-line">Extended AfterDrive observations <input type="checkbox" checked={extended} onChange={event=>setExtended(event.target.checked)} /></label>}
+      {cameraRequest==='sensing'&&extended&&<p className="sub">Requests heart-rate variability, abdominal motion, EDA Proxy, blink and talking detections. The recap holds summaries in memory and includes them in exports only if you opt in. Availability depends on SDK authorization and signal quality.</p>}
       {expressions && <p className="sub">A detected smile adds a scenic postcard marker to your journey.</p>}
       {cameraRequest&&!window.vyro&&devices.length>0&&<label className="setting-line">Preview camera <select value={device} onChange={event=>setDevice(event.target.value)}>
         <option value="">Default camera</option>{devices.filter(item=>item.deviceId).map((item,index)=><option key={item.deviceId} value={item.deviceId}>{item.label||`Camera ${index+1}`}</option>)}</select></label>}
@@ -983,15 +1003,17 @@ function Desktop() {
             track?.baselineSamples?`${track.baselineSamples} recent readings held · waiting for a fresh reading`:'Waiting for validated readings'}</span></div>;
       })}</div>
       <div className="meter" role="progressbar" aria-label="Baseline progress" aria-valuenow={Math.round(adaptive.current.baselineProgress * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${adaptive.current.baselineProgress * 100}%` }} /></div>
-      <p role="status">{model.progress >= 1 && sensing ? 'Baseline complete.' : cameraText}</p>
-      {(qualityNote||metricQuality.current.pulse)&&<p className="sub">{qualityNote||metricQuality.current.pulse}</p>}
+      <p role="status">{model.progress >= 1 && sensing ? 'Baseline saved. Live readings may pause during the drive.' : cameraText}</p>
+      {(qualityNote||metricQuality.current.pulse)&&<p className="sub">{qualityNote||(metricQuality.current.pulse==='Metric absent from SDK packet'?'SmartSpectra hasn’t sent a pulse sample yet.':metricQuality.current.pulse)}</p>}
       <div className="actions"><Button onClick={() => {if(adaptive.current.sealBaseline())setStage('tutorial');}} disabled={model.progress < 1 || !sensing}>Continue</Button>
-        <Button secondary onClick={() => { stopCamera(); adaptive.current = new AdaptiveWorld(); setStage('tutorial'); }}>Continue camera-free</Button></div>
+        <Button secondary onClick={() => { stopCamera(); adaptive.current = new AdaptiveWorld(); setStage('tutorial'); }}>Continue camera-free</Button>
+        {!window.vyro&&(syncLink==='disconnected'||devices.some(item=>item.deviceId))&&<Button secondary onClick={()=>{
+          stopCamera();
+          setCameraRequest('sensing');
+          setStage('consent');
+        }}>Camera setup</Button>}
+      </div>
       {!window.vyro&&stream&&<p className="sub">Active camera · {stream.getVideoTracks()[0]?.label||'Browser default'}</p>}
-      {!window.vyro&&devices.some(item=>item.deviceId)&&<button className="text-button" onClick={()=>{
-        stopCamera();
-        setStage('consent');
-      }}>Choose another camera</button>}
     </Card>}
 
     {stage === 'tutorial' && <Card section={driveWorld.name} title={inputMode==='phone'?'Ready to drive':'Get rolling'}>
@@ -1060,11 +1082,11 @@ function Desktop() {
         {Object.entries(metricQuality.current).map(([kind,note])=><span key={kind}>{kind} · {note}</span>)}
         {adaptive.current.acceptedPulse&&<span data-testid="accepted-pulse">Accepted pulse {adaptive.current.acceptedPulse.id} · {new Date(adaptive.current.acceptedPulse.sampledAt).toISOString()} sample · {new Date(adaptive.current.acceptedPulse.at).toISOString()} accepted</span>}
         {readings.map(reading=><span key={reading.kind}>{reading.kind} · {reading.source==='smartspectra-camera'?'SmartSpectra native camera':reading.source==='smartspectra-custom-input'?'SmartSpectra browser custom input':'unknown source'} ·
-          {reading.sampledAt?new Date(reading.sampledAt).toLocaleTimeString():'no timestamp'} · {Math.round(reading.ageMs)} ms old ·
+          {reading.sampledAt?new Date(reading.sampledAt).toLocaleTimeString():'no timestamp'} · {Number.isFinite(reading.ageMs)?Math.round(reading.ageMs)+' ms old':'sample unavailable'} ·
           {reading.valid?` ${reading.value.toFixed(1)} at ${Math.round(reading.confidence*100)}%`:' unavailable'} ·
           baseline {reading.baseline?.toFixed(1)??'pending'}{reading.valid&&reading.baseline!==undefined?` · Δ ${(reading.value-reading.baseline).toFixed(1)}`:''} ·
           update {reading.intervalMs===undefined?'pending':`${Math.round(reading.intervalMs)} ms`} · {reading.timestampBasis??'clock pending'}</span>)}
-        <span data-testid="adaptation-decision">{adaptive.current.reason} · decision {adaptive.current.currentDecision?.id??'pending'}</span>
+        <span data-testid="adaptation-decision">{adaptive.current.reason} · eligible driving time {clock(adaptive.current.activeSeconds)} · decision {adaptive.current.currentDecision?.id??'pending'}</span>
         <span data-testid="traffic-behavior">Following gap {telemetry.spacingGap.toFixed(2)} m · {settings.trafficProfile} · {telemetry.traffic.length} active / {telemetry.trafficTarget} target · {telemetry.trafficStats.nearby} nearby · {renderer.current?.metrics.trafficVisible??0} visible</span>
         <span data-testid="traffic-flow">Spawned {Math.round(60*(telemetry.trafficStats.spawned-telemetry.trafficStats.seeded)/Math.max(1,telemetry.seconds))}/min · retired {Math.round(60*telemetry.trafficStats.despawned/Math.max(1,telemetry.seconds))}/min · {telemetry.trafficStats.junctionPasses} junction crossings · {telemetry.trafficStats.waiting} waiting · longest {telemetry.trafficStats.longestWait.toFixed(1)} s · {telemetry.trafficStats.routeFailures} route failures</span>
         <span data-testid="traffic-encounters" data-count={telemetry.trafficStats.encounters} data-oncoming={telemetry.trafficStats.oncoming}
@@ -1074,8 +1096,12 @@ function Desktop() {
         {link.current&&<span>Controller {link.current.diagnostics.messageHz} Hz · {link.current.diagnostics.gaps} skipped ·
           last input {link.current.diagnostics.inputAgeMs??'unavailable'} ms</span>}
         {benchmark&&<span role="status">{typeof benchmark.fps==='number'?`Sample complete · ${benchmark.fps.toFixed(1)} FPS`:String(benchmark.status)}</span>}
-        {transport.current&&<span>Browser ingest · {transport.current.frames} frames · {transport.current.meanIngestMs} ms mean ·
-           {Math.round(transport.current.bytes*8/Math.max(1,transport.current.durationMs))} kb/s</span>}
+        {transport.current?.cameraCallbackFps!==undefined&&<span data-testid="camera-cadence">Camera mode {transport.current.cameraModeFps?.toFixed(1)??'unknown'} fps ·
+          callbacks {transport.current.cameraCallbackFps.toFixed(1)} fps ·
+          longest recent gap {Math.round(transport.current.cameraGapMs??0)} ms · {transport.current.browserSkipped??0} browser skips</span>}
+        {transport.current&&<span data-testid="camera-transport">Browser ingest · {(transport.current.frames*1000/Math.max(1,transport.current.durationMs)).toFixed(1)} fps ·
+          {transport.current.frames} received · {transport.current.forwarded} forwarded · {transport.current.rejected} rejected · {transport.current.dropped} SDK dropped ·
+          {transport.current.meanIngestMs} ms mean</span>}
         <div className="diagnostics-actions"><button className="outline" onClick={measure}>Measure 20 seconds</button>
           <button className="outline" onClick={saveEvidence}>Save timing report</button></div>
       </aside>}
@@ -1166,12 +1192,30 @@ function Desktop() {
             {{taxi:'Taxi fare',flow:'Traffic Flow',delivery:'Delivery',parking:'Precision parking',exploration:'Exploration'}[reward.kind]} <span>+{reward.credit} CR</span>
           </li>)}</ul>:<p>Free roam</p>}
         </div></div>
-      {telemetry.spacingEvents>0&&<p className="sub">Human Sync changed NPC following behavior {telemetry.spacingEvents} times.</p>}
+      {adaptive.current.observedSeconds>0&&<p className="sub">Fresh post-baseline pulse eligible for traffic adaptation during {clock(adaptive.current.activeSeconds)} of driving.</p>}
+      {telemetry.spacingEvents>0&&<p className="sub">Human Sync changed NPC following behavior {telemetry.spacingEvents} {telemetry.spacingEvents===1?'time':'times'}.</p>}
       {!!telemetry.events.length&&<details><summary>Journey events</summary><ul>{telemetry.events.map((event,i)=><li key={i}>{event}</li>)}</ul></details>}
-      {!!recapObservations.length&&<details><summary>Human Sync observations at finish</summary>
-        {recapObservations.map(reading=><p key={reading.kind}>{reading.kind==='pulse'?'Pulse':'Breathing'} · baseline {reading.baseline?.toFixed(1)??'unavailable'} · observed {reading.low.toFixed(1)}–{reading.high.toFixed(1)} per minute</p>)}
-        <label>Include observations in export <input type="checkbox" checked={shareTrends} onChange={event=>setShareTrends(event.target.checked)} /></label>
-      </details>}
+      {(adaptive.current.observedSeconds>0||recapObservations.length>0||extendedRequested.current)&&<section aria-labelledby="recap-human-sync">
+        <h2 id="recap-human-sync">Human Sync</h2>
+        <div className="sync-tracks">{(['pulse','breathing'] as const).map(kind=>{
+          const reading=recapObservations.find(item=>item.kind===kind);
+          const unit=kind==='pulse'?'BPM':'breaths/min';
+          return <div key={kind}>
+            <strong>{kind==='pulse'?'Pulse':'Breathing'}</strong>
+            {reading?<><span>Observed {reading.low.toFixed(1)}–{reading.high.toFixed(1)} {unit}</span>
+              <span>{reading.baseline===undefined?'No baseline saved':`Baseline ${reading.baseline.toFixed(1)} ${unit}`}</span></>:
+              <span>No validated readings this session</span>}
+          </div>;
+        })}</div>
+        {extendedRequested.current&&<div className="sync-tracks">
+          {([['rmssd','HRV · RMSSD','ms'],['sdnn','HRV · SDNN','ms'],['abdomen','Abdominal breathing motion','relative units'],['eda','EDA Proxy','relative units'],['blink','Blink detections',''],['talking','Talking detections','']] as const).map(([kind,label,unit])=>{
+            const reading=extra.current[kind];
+            return <div key={kind}><strong>{label}</strong><span>{!reading?'No validated observations':
+              !unit?reading.total+' detected onsets':reading.low.toFixed(2)+'–'+reading.high.toFixed(2)+' '+unit}</span></div>;
+          })}
+        </div>}
+        {(recapObservations.length>0||Object.keys(extra.current).length>0)&&<label className="setting-line">Include observations in export <input type="checkbox" checked={shareTrends} onChange={event=>setShareTrends(event.target.checked)} /></label>}
+      </section>}
       <p className="sub">{adaptive.current.observedSeconds>0?`Fresh measurements for ${clock(adaptive.current.presentSeconds)} of ${clock(adaptive.current.observedSeconds)} with Human Sync running · ${adaptive.current.interruptions} interruptions`:'No camera measurements this drive.'}</p>
       </>:<p>Finish a drive to review your journey.</p>}
       <div className="actions"><Button onClick={newDrive} disabled={!graphics}>Another drive</Button>

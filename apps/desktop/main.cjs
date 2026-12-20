@@ -55,7 +55,7 @@ ipcMain.handle('vyro:copy-pairing', (event, value) => {
   } catch { return false; }
 });
 ipcMain.handle('vyro:stop', event => trusted(event) ? stopCapture() : undefined);
-ipcMain.handle('vyro:start', async (event, expressions) => {
+ipcMain.handle('vyro:start', async (event, expressions, extended) => {
   if (!trusted(event) || !process.env.SMARTSPECTRA_API_KEY?.trim()) return false;
   if (stopping) await stopping;
   if (quitting || !trusted(event)) return false;
@@ -74,7 +74,7 @@ ipcMain.handle('vyro:start', async (event, expressions) => {
     if (!stopping) publish({ type: 'status', valid: false, failed: true, text: 'Camera processing ended.' });
   });
   instance.once('spawn', () => {
-    if (!stopping && worker === instance) instance.postMessage({ type: 'start', key, expressions: expressions === true });
+    if (!stopping && worker === instance) instance.postMessage({ type: 'start', key, expressions: expressions === true, extended:extended===true });
   });
   return true;
 });

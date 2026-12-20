@@ -220,3 +220,26 @@ test('no adaptive movement receipt while a player obstruction controls the follo
   assert.equal(drive.traffic[1].speed,0);
   assert.equal(drive.spacingReceipt.effect,undefined);
 });
+
+test('extended observations accept fresh SDK data without becoming driving signals',()=>{
+  const now=1_800_000_000_000;
+  const observed:Array<{kind:string;value:number}>=[];
+  const packet=Metrics.encode({
+    cardio:{hrv:[{rmssd:38,sdnn:45,timestamp:now*1000,confidence:85,stable:true}]},
+    breathing:{lowerTrace:[{value:.2,timestamp:now*1000,confidence:84,stable:true}]},
+    eda:{trace:[{value:.1,timestamp:now*1000,stable:true}]},
+    face:{blinking:[{detected:false,timestamp:now*1000-100_000,stable:true},{detected:true,timestamp:now*1000,stable:true}]},
+  }).finish();
+  const adapter=createAdapter({decodeMetrics,codes:ValidationCode,processing:ProcessingStatus,extended:true,clock:()=>now,
+    report:(event:{type:string;kind:string;value:number})=>{
+      assert.notEqual(event.type,'signal');
+      if(event.type==='observation')observed.push({kind:event.kind,value:event.value});
+    }});
+  adapter.metrics(packet);
+  assert.equal(observed.length,0);
+  adapter.updateValidation(ValidationCode.kOk,0,'Ready');
+  adapter.metrics(packet);
+  adapter.metrics(packet);
+  assert.deepEqual(observed.map(e=>e.kind),['rmssd','sdnn','abdomen','eda','blink','blink']);
+  assert.equal(observed.filter(e=>e.kind==='blink').reduce((sum,e)=>sum+e.value,0),1);
+});
