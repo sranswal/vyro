@@ -1,12 +1,5 @@
 <p align="center">
-  <img src="assets/branding/vyro-icon.png" width="200" alt="VYRO">
-</p>
-<p align="center"><strong>Beyond the Motion.</strong></p>
-<p align="center">
-  <a href="#run-locally"><img alt="Version 0.8.1" src="https://img.shields.io/badge/version-0.8.1-D5FA55?style=flat-square"></a>
-  <a href="#run-locally"><img alt="Node.js 24+" src="https://img.shields.io/badge/Node.js-24%2B-26332A?style=flat-square&amp;logo=nodedotjs&amp;logoColor=white"></a>
-  <a href="#architecture"><img alt="Three.js" src="https://img.shields.io/badge/renderer-Three.js-202726?style=flat-square&amp;logo=threedotjs&amp;logoColor=white"></a>
-  <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/license-Apache%202.0-202726?style=flat-square"></a>
+  <img src="assets/branding/readme-banner.svg" alt="VYRO — Beyond the Motion. Browser driving across two open worlds." width="1200">
 </p>
 <p align="center">
   <a href="#run-locally">Quick start</a> · <a href="#controls">Controls</a> · <a href="#architecture">Architecture</a> · <a href="#human-sync">Human Sync</a>

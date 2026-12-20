@@ -31,3 +31,4 @@ test-results/
 
 # Keep local development notes and media outside the public tree
 /docs/
+!/assets/branding/readme-banner.svg
