@@ -1,0 +1,15 @@
+{
+	auto_https off
+	admin off
+}
+
+http://:{$PORT} {
+	@pilot path /healthz /consent /capture
+	handle @pilot {
+		reverse_proxy 127.0.0.1:{$VYRO_SENSING_PORT}
+	}
+
+	handle {
+		respond 404
+	}
+}

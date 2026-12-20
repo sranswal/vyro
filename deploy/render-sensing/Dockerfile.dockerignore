@@ -1,0 +1,15 @@
+*
+!package.json
+!package-lock.json
+!apps/
+!apps/sensing/
+!apps/sensing/server.mjs
+!apps/sensing/worker.cjs
+!apps/desktop/
+!apps/desktop/sensing-adapter.cjs
+!packages/
+!packages/protocol.ts
+!deploy/
+!deploy/render-sensing/
+!deploy/render-sensing/Caddyfile
+!deploy/render-sensing/run.sh
