@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { test } from 'node:test';
 
-test('remote sensing admits only the configured HTTPS frontend with invite and upload consent',async ()=>{
+for(const publicAdmission of [false,true])test(`remote sensing enforces origin, consent and capacity (${publicAdmission?'public':'invite'})`,async ()=>{
   const holder=createServer().listen(0,'127.0.0.1');
   await once(holder,'listening');
   const address=holder.address();
@@ -14,7 +14,7 @@ test('remote sensing admits only the configured HTTPS frontend with invite and u
   const invite='a'.repeat(40);
   const child=spawn(process.execPath,['apps/sensing/server.mjs'],{
     env:{...process.env,VYRO_WEB_ORIGIN:frontend,VYRO_SENSING_PORT:String(address.port),
-      VYRO_SENSING_INVITE:invite,VYRO_SDK_KEY_FILE:'',SMARTSPECTRA_API_KEY:'fixture-unused'},
+      VYRO_SENSING_PUBLIC:publicAdmission?'1':'0',VYRO_SENSING_INVITE:publicAdmission?'':invite,VYRO_SDK_KEY_FILE:'',SMARTSPECTRA_API_KEY:'fixture-unused'},
     stdio:['ignore','pipe','inherit'],
   });
   try{
@@ -29,12 +29,13 @@ test('remote sensing admits only the configured HTTPS frontend with invite and u
       return response.status;
     };
     assert.equal(await post({},'https://another.example.test'),403);
-    assert.equal(await post({invite:'wrong'}),403);
+    if(!publicAdmission)assert.equal(await post({invite:'wrong'}),403);
     assert.equal(await post({uploadConsent:false}),403);
     assert.equal(await post({adult:false}),403);
     assert.equal(await post({format:'rgba-loopback'}),403);
-    assert.equal(await post({}),201);
-    assert.equal(await post({}),429);
+    const intent=publicAdmission?{invite:undefined}:{};
+    assert.equal(await post(intent),201);
+    assert.equal(await post(intent),429);
   }finally{
     child.kill();
     await once(child,'close');

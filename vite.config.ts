@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
+const publicCapture=process.env.VYRO_PUBLIC_CAPTURE_MODE==='public';
 const publicRelay=process.env.VYRO_PUBLIC_RELAY_URL;
 const relayUrl=publicRelay?new URL(publicRelay):undefined;
 const captureUrl=process.env.VYRO_PUBLIC_CAPTURE_URL?new URL(process.env.VYRO_PUBLIC_CAPTURE_URL):undefined;
@@ -20,7 +21,7 @@ export default defineConfig({
     name:'vyro-public-relay-config',
     generateBundle(){
       const origin=relayUrl.origin;
-      this.emitFile({type:'asset',fileName:'vyro-config.json',source:JSON.stringify({relay:origin,controller:origin,capture:captureUrl?.origin})});
+      this.emitFile({type:'asset',fileName:'vyro-config.json',source:JSON.stringify({relay:origin,controller:origin,capture:captureUrl?.origin,captureMode:publicCapture?'public':undefined})});
     },
   }]:[],
   build: {

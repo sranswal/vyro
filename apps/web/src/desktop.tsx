@@ -346,7 +346,7 @@ function Desktop() {
       }else{
         const endpoint=mode==='sensing'?processorEndpoint(web?.capture):undefined;
         const remote=endpoint?.remote===true;
-        const upload=remote&&uploadConsent?{invite:pilotInvite.trim(),adult:true as const,uploadConsent:true as const}:undefined;
+        const upload=remote&&uploadConsent?{invite:web?.captureMode==='public'?undefined:pilotInvite.trim(),adult:true as const,uploadConsent:true as const}:undefined;
         setPilotInvite('');
         setUploadConsent(false);
         const camera=browserCamera.current=new BrowserCamera(event=>{
@@ -804,6 +804,7 @@ function Desktop() {
   const readings=adaptive.current.readings;
   const captureEndpoint=processorEndpoint(web?.capture);
   const browserCanSense=Boolean(captureEndpoint&&navigator.mediaDevices?.getUserMedia);
+  const requiresInvite=web?.captureMode!=='public';
   const remoteConsent=captureEndpoint?.remote&&cameraRequest==='sensing';
   const breathing=readings.find(reading=>reading.kind==='breathing'&&reading.valid);
   function enterPit() {
@@ -952,7 +953,7 @@ function Desktop() {
       {cameraRequest&&<details className="camera-disclosure"><summary>How camera data is handled</summary>
       {window.vyro?<p>The native edition measures on this computer. Presage checks the SDK key online.</p>:
         browserCanSense?<p>{captureEndpoint?.remote
-          ?`The private pilot sends camera frames to ${captureEndpoint.url.host} for SmartSpectra processing. LiveSync previews locally.`
+          ?`Human Sync sends camera frames to ${captureEndpoint.url.host} for SmartSpectra processing. LiveSync previews locally.`
           :'Human Sync sends frames to the SmartSpectra service on this computer. LiveSync previews locally.'} Frames aren’t recorded.</p>:
         <p>This site offers local LiveSync preview. SmartSpectra measurements require a configured processing service or the native edition.</p>}
       <p className="sub">SDK telemetry is off. VYRO keeps session measurements in memory.</p>
@@ -971,13 +972,14 @@ function Desktop() {
           'SmartSpectra will process the camera feed for this drive. You can stop capture from LiveSync or the pause menu.'}</p>
         {remoteConsent&&<>
           <p className="sub">Your camera frames go to {captureEndpoint?.url.host} for SmartSpectra processing. VYRO does not record frames.</p>
-          <label className="setting-line">Pilot invitation <input type="password" autoComplete="off" maxLength={96}
-            value={pilotInvite} onChange={event=>setPilotInvite(event.target.value)} /></label>
+          {requiresInvite&&<label className="setting-line">Pilot invitation <input type="password" autoComplete="off" maxLength={96}
+            value={pilotInvite} onChange={event=>setPilotInvite(event.target.value)} /></label>}
+          <p className="sub">The SDK may send derived measurements to Presage as described in its <a href="https://presagetech.com/legal/privacy-policy" target="_blank" rel="noreferrer">SDK privacy policy</a>.</p>
           <label className="setting-line"><span>I am 18 or older and consent to uploading camera frames to {captureEndpoint?.url.host}.</span>
             <input type="checkbox" checked={uploadConsent} onChange={event=>setUploadConsent(event.target.checked)} /></label>
         </>}
         <div className="actions">
-          <button className="primary" disabled={Boolean(remoteConsent&&(!uploadConsent||!/^[A-Za-z0-9_-]{32,96}$/.test(pilotInvite.trim())))} onClick={()=>{
+          <button className="primary" disabled={Boolean(remoteConsent&&(!uploadConsent||(requiresInvite&&!/^[A-Za-z0-9_-]{32,96}$/.test(pilotInvite.trim()))))} onClick={()=>{
             const mode=cameraRequest;
             setCameraRequest(undefined);
             void enableCamera(mode);

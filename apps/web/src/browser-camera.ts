@@ -1,7 +1,7 @@
 import { loopbackFrameWindow } from '../../../packages/protocol.ts';
 import type { SensingEvent } from '../../../packages/adaptive-engine.ts';
 
-export type WebRuntime={relay:string;controller:string;capture?:string};
+export type WebRuntime={relay:string;controller:string;capture?:string;captureMode?:'public'};
 export type TransportStats=Omit<Extract<SensingEvent,{type:'transport'}>,'type'>;
 export function processorEndpoint(value?:string){
   if(!value)return;
@@ -49,10 +49,10 @@ export class BrowserCamera{
   }
 
   async start(device:string,processor:string|undefined,expressions:boolean,waves:boolean,onStream:(stream:MediaStream)=>void,
-    upload?:{invite:string;adult:true;uploadConsent:true},extended=false){
+    upload?:{invite?:string;adult:true;uploadConsent:true},extended=false){
     const endpoint=processorEndpoint(processor);
-    if(processor&&!endpoint||endpoint?.remote&&(!upload?.adult||!upload.uploadConsent||!upload.invite||this.format!=='jpeg'))
-      throw Error('Remote Human Sync needs a pilot invitation and explicit upload consent.');
+    if(processor&&!endpoint||endpoint?.remote&&(!upload?.adult||!upload.uploadConsent||this.format!=='jpeg'))
+      throw Error('Remote Human Sync requires explicit upload consent.');
     const origin=endpoint?.url;
     const reserve=async()=>{
       const session=await fetch(new URL('/consent',origin),{method:'POST',headers:{'Content-Type':'application/json'},
@@ -63,8 +63,8 @@ export class BrowserCamera{
       if(typeof result.token!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(result.token))throw Error('The processor returned invalid session details.');
       return result.token as string;
     };
-    if(endpoint?.remote){
-      if(!/^[A-Za-z0-9_-]{32,96}$/.test(upload!.invite))throw Error('Enter a valid pilot invitation.');
+    if(endpoint?.remote&&upload?.invite!==undefined){
+      if(!/^[A-Za-z0-9_-]{32,96}$/.test(upload.invite))throw Error('Enter a valid pilot invitation.');
     }
     let stream:MediaStream;
     if(!isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('Camera permission requires a trusted browser origin.');

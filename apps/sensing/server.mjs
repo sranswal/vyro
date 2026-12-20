@@ -9,12 +9,13 @@ import { WebSocketServer,WebSocket } from 'ws';
 const port=Number(process.env.VYRO_SENSING_PORT||4328);
 const site=new URL(process.env.VYRO_WEB_ORIGIN||'http://127.0.0.1:4318');
 const local=['127.0.0.1','localhost'].includes(site.hostname);
+const publicAdmission=!local&&process.env.VYRO_SENSING_PUBLIC==='1';
 const invitation=process.env.VYRO_SENSING_INVITE;
 const digest=text=>createHash('sha256').update(text).digest();
 if(site.pathname!=='/'||site.username||site.password||site.hash||site.search||
-    (local?!['http:','https:'].includes(site.protocol):site.protocol!=='https:'||!/^[A-Za-z0-9_-]{32,96}$/.test(invitation??'')))
+    (local?!['http:','https:'].includes(site.protocol):site.protocol!=='https:'||(!publicAdmission&&!/^[A-Za-z0-9_-]{32,96}$/.test(invitation??''))))
   throw Error('Sensing needs a loopback origin or one HTTPS frontend with a private pilot invite.');
-const inviteDigest=local?undefined:digest(invitation);
+const inviteDigest=local||publicAdmission?undefined:digest(invitation);
 const keyFile=process.env.VYRO_SDK_KEY_FILE;
 let key;
 try{key=(keyFile?readFileSync(keyFile,'utf8'):process.env.SMARTSPECTRA_API_KEY)?.trim();}
@@ -47,8 +48,8 @@ const server=createServer((req,res)=>{
     try{intent=JSON.parse(text);}catch{return void res.writeHead(400).end();}
     if(intent?.consent!==true||typeof intent.expressions!=='boolean'||typeof intent.waves!=='boolean'||
       !['rgba-loopback','jpeg'].includes(intent.format))return void res.writeHead(403).end();
-    if(!local&&(intent.format!=='jpeg'||intent.uploadConsent!==true||intent.adult!==true||typeof intent.invite!=='string'||
-        !timingSafeEqual(digest(intent.invite),inviteDigest)))return void res.writeHead(403).end();
+    if(!local&&(intent.format!=='jpeg'||intent.uploadConsent!==true||intent.adult!==true||(inviteDigest&&(typeof intent.invite!=='string'||
+        !timingSafeEqual(digest(intent.invite),inviteDigest)))))return void res.writeHead(403).end();
     if(worker||reservation&&reservation.expires>Date.now())return void res.writeHead(429).end();
     reservation={token:randomBytes(24).toString('base64url'),expires:Date.now()+12000,expressions:intent.expressions,extended:intent.extended===true,waves:intent.waves,format:intent.format};
     res.writeHead(201,{'Content-Type':'application/json'});
