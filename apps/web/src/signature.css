@@ -19,8 +19,9 @@
 .atmosphere-row {display:flex;gap:5px;margin:0 0 14px;}
 .atmosphere-row button {min-height:36px;padding:7px 12px;}
 .atmosphere-row button[aria-pressed=true] {background:#d5fa5522;}
-.pause-lighting {display:grid;grid-template-columns:1fr 1fr;gap:14px;}
-.pause-lighting .setting-line {display:grid;align-content:start;gap:8px;text-align:left;}
+.pause-lighting {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+.pause-lighting .setting-line {display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:8px;text-align:left;min-width:0;padding-block:8px;}
+.stage-pause .pause-lighting .setting-line > select {width:100%;max-width:none;}
 .stage-loading .panel {align-self:center;}
 .stage-loading progress {display:block;height:6px;width:100%;}
 .stage-after .panel {width:min(940px,calc(100vw - 36px));margin-top:92px;}

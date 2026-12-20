@@ -9,7 +9,7 @@ import { standardGap, type SpacingDecision } from './adaptive-engine.ts';
 import {createTrafficNetwork,beginTurn,junctionExit,spawnSites,trafficPose,trafficClasses,trafficProfiles,turnPose,type TrafficClass,type TrafficProfile,type TrafficRoute} from './traffic-network.ts';
 
 type RoamingCar = TrafficCar & { x: number; yaw: number; road: number; travel: number; direction: number; cruise?:number;
-  kind?:TrafficClass; route?:TrafficRoute; distance?:number; brake?:number; lateralOffset?:number };
+  kind?:TrafficClass; route?:TrafficRoute; distance?:number; brake?:number; lateralOffset?:number; frontDamage?:number; rearDamage?:number };
 type TrafficSettings={profile:TrafficProfile;intensity:number};
 type TrafficSpacing = {gap:number;decision?:SpacingDecision};
 type SpacingReceipt = SpacingDecision & {appliedAt:number;before:number;after:number; effect?:{at:number;gap:number;speedDelta:number}};
@@ -26,6 +26,8 @@ export class FreeDrive extends Drive {
   slip=0;
   bodyPitch=0;
   impactStrength=0;
+  frontDamage=0;
+  rearDamage=0;
   lastImpact='';
   impactApproach=0;
   parked=new Set<string>();
@@ -338,7 +340,7 @@ export class FreeDrive extends Drive {
       const road=this.world.roads[car.road];
       let leader:RoamingCar|undefined, separation=Infinity;
       for(const other of lanes.get(car.road*2+Number(car.direction>0))??[]){
-        if(car===other||other.lane!==car.lane)continue;
+        if(car===other||other.lane!==car.lane||other.route?.turn)continue;
         const forward=(other.travel-car.travel)*car.direction;
         const distance=road.loop&&forward<0?forward+road.length:forward;
         if(distance>=0&&distance<separation){leader=other;separation=distance;}
@@ -347,7 +349,10 @@ export class FreeDrive extends Drive {
         const target=leader?clamp(leader.speed+(separation-gap-(specs.length-4.55)*.48)*.7,0,car.cruise!):car.cruise!;
         return car.speed+clamp(target-car.speed,-specs.brake*dt,specs.accel*dt);
       };
-      let speedLimit=Infinity;
+      // Headway controls comfort. The bumper clearance is a hard movement limit.
+      const leaderLength=leader?trafficClasses[leader.kind??"sedan"].length:0;
+      const clearance=(specs.length+leaderLength)*.5+.12;
+      let speedLimit=leader?Math.max(0,separation-clearance)/dt:Infinity;
       if(route){
         const remaining=(route.leg.to-car.travel)*car.direction;
         if(remaining<31){
@@ -363,8 +368,8 @@ export class FreeDrive extends Drive {
             route.waiting+=dt;
             this.trafficStats.waiting++;
             this.trafficStats.longestWait=Math.max(this.trafficStats.longestWait,route.waiting);
-            speedLimit=Math.sqrt(Math.max(0,remaining-8.2)*12);
-          }else if(remaining<=8.6&&(!leader||separation>=8)){
+            speedLimit=Math.min(speedLimit,Math.sqrt(Math.max(0,remaining-8.2)*12));
+          }else if(remaining<=8.6&&(!leader||separation>=Math.max(8,clearance+.5))){
             route.turn=beginTurn(route,car.travel,car.lane);
             if(route.turn){
               reserved.add(route.turn.junction);
@@ -463,6 +468,13 @@ export class FreeDrive extends Drive {
           this.speed=this.velocityX*Math.sin(this.yaw)+this.velocityZ*Math.cos(this.yaw);
           car.speed=clamp(car.speed+(nx*carX+nz*carZ)*impulse/otherMass,0,(car.cruise??22)+6);
           car.lateralOffset=clamp((car.lateralOffset??0)+(nx*carZ-nz*carX)*impulse/otherMass*.06,-.7,.7);
+          if(closing>=4){
+            const damage=clamp((closing-3)/21,0,1);
+            const carEnd=nx*carX+nz*carZ>.15?'rearDamage':'frontDamage';
+            const playerEnd=longitudinal>=0?'frontDamage':'rearDamage';
+            car[carEnd]=Math.max(car[carEnd]??0,damage);
+            this[playerEnd]=Math.max(this[playerEnd],damage);
+          }
           this.contact(closing,'moving vehicle');
         }
       }

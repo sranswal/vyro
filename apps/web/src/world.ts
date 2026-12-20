@@ -481,6 +481,7 @@ export class World {
       player.root.position.set(x,y,-z);
       player.root.rotation.set(0,-paintYaw,0,'YXZ');
       player.root.visible = mode!=='cockpit';
+      player.showDamage(drive.vehicle,drive.frontDamage,drive.rearDamage);
       player.animate(drive.distance,drive.steering,drive.speed,drive.vehicle.suspension,drive.braking,drive.bodyPitch,lamps);
       if(motion) this.oceanTime+=dt;
       this.water.material.uniforms.time.value=this.oceanTime;
@@ -506,6 +507,7 @@ export class World {
         }
         art.root.position.set(car.x,heightAt(car.x,car.z)+.14,-car.z);
         art.root.rotation.y=-car.yaw;
+        art.showDamage(trafficClasses[car.kind??'sedan'],car.frontDamage,car.rearDamage);
         art.animate(car.distance??0,0,car.speed,0,car.brake,0,lighting.lamp);
       }
       const roughness=drive.surface==='Asphalt'?.39:drive.surface==='Curb'?1:.76;

@@ -4,6 +4,7 @@ import {aurelia,sampleRoad,heightAt} from '../packages/aurelia.ts';
 import {guardrails,landscapeProps,obstacleContact,parkingBays,surfaceAt} from '../packages/aurelia-props.ts';
 import {FreeDrive} from '../packages/free-drive.ts';
 import {neutral} from '../packages/protocol.ts';
+import {trafficClasses,trafficPose} from '../packages/traffic-network.ts';
 
 test('traffic profiles populate independently and cars turn across Aurelia junctions',()=>{
   const drive=new FreeDrive();
@@ -95,4 +96,25 @@ test('delivery requires actual travel and parking at the destination, then score
   park(destination.id);
   assert.deepEqual(drive.delivery?.result,{contacts:drive.collisions,rating:Math.max(1,3-drive.collisions)});
   assert.equal(drive.events.filter(event=>event.startsWith('Delivery complete')).length,1);
+});
+
+test('rear-ending a stopped queue keeps three distinct vehicle bodies',()=>{
+  const drive=new FreeDrive();
+  const lane=2.45;
+  const make=(travel:number)=>({...trafficPose(0,travel,1,lane),road:0,direction:1,lane,travel,speed:0,cruise:0,passed:false,paint:0,kind:'sedan' as const});
+  const queue=[make(184),make(189),make(194)];
+  drive.traffic.push(...queue);
+  Object.assign(drive,trafficPose(0,176,1,lane));
+  drive.speed=25;
+  // Seed a moving state so the fixture isolates impact from acceleration.
+  Object.assign(drive,{velocityX:Math.sin(drive.yaw)*25,velocityZ:Math.cos(drive.yaw)*25});
+  for(let frame=0;frame<80;frame++){
+    drive.step({...neutral,throttle:1},.04,'standard');
+    for(let i=1;i<queue.length;i++){
+      assert.ok(queue[i].travel-queue[i-1].travel>=trafficClasses.sedan.length-1e-6);
+    }
+  }
+  assert.ok(drive.collisions>0);
+  assert.ok(drive.frontDamage>0);
+  assert.ok((drive.traffic.find(car=>car===queue[0])?.rearDamage??0)>0);
 });

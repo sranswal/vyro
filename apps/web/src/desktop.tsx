@@ -57,7 +57,7 @@ function readWorld():WorldId{
 }
 const pairingText: Record<LinkState, string> = {
   idle: 'Preparing pairing', waiting: 'Waiting for controller', connected: 'Controller connected',
-  lost: 'Controller disconnected', expired: 'Pairing expired', unavailable: 'Controller relay unavailable',
+  lost: 'Controller disconnected', expired: 'Pairing expired', unavailable: 'Phone pairing unavailable · keyboard ready',
 };
 
 function Brand() { return <div className="brand"><img src="./icon-64.png" alt="" /><strong>VYRO</strong></div>; }
@@ -830,7 +830,7 @@ function Desktop() {
       </div>
     </header>}
     {fallback}
-    {stage === 'splash' && <div className="splash studio-intro"><Brand /><p>Beyond the Motion.</p>
+    {stage === 'splash' && <div className="splash studio-intro"><div className="intro-mark"><img src="./icon-256.png" alt="VYRO" width="104" height="104" /></div><p>Beyond the Motion.</p>
       <button className="text-button" onClick={()=>{startAudio();setStage('title');}}>Skip intro</button></div>}
 
     {stage === 'title' && <div className="hero stage-enter">

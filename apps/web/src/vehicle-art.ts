@@ -128,6 +128,7 @@ export class VehicleArt {
   private brakeLights:T.MeshStandardMaterial;
   private pitch=0;
   private lastSpeed=0;
+  private impactMarks:Partial<Record<"front"|"rear",T.Group>>={};
 
   constructor(profile: Vehicle, color: number, detailed: boolean, asset?:T.Group) {
     const nomad = profile.id === 'nomad';
@@ -319,6 +320,30 @@ export class VehicleArt {
 
   setColor(color: number) { this.paint.color.setHex(color); }
 
+  showDamage(profile:Pick<Vehicle,'width'|'length'>&({roof:number}|{height:number}), front=0, rear=0) {
+    for(const [end,intensity] of [['front',front],['rear',rear]] as const){
+      let marks=this.impactMarks[end];
+      if(!marks&&intensity>0){
+        marks=new T.Group();
+        const edge=end==='front'?-1:1;
+        marks.position.set(profile.width*.14,Math.min(.55,('roof' in profile?profile.roof:profile.height)*.31),edge*(profile.length*.5+.006));
+        const scuff=new T.MeshBasicMaterial({color:0x202322,side:T.DoubleSide});
+        const exposed=new T.MeshBasicMaterial({color:0xc7cbc5,side:T.DoubleSide});
+        for(let i=0;i<3;i++){
+          const mark=new T.Mesh(new T.PlaneGeometry(profile.width*(.18+i*.052),.013+i*.008),i===1?exposed:scuff);
+          mark.position.set(-i*.043,i*.047,i*.002*edge);
+          mark.rotation.z=.10-i*.10;
+          marks.add(mark);
+        }
+        this.body.add(marks);
+        this.impactMarks[end]=marks;
+      }
+      if(marks){
+        marks.visible=intensity>0;
+        marks.scale.setScalar(.58+intensity*.72);
+      }
+    }
+  }
   animate(distance: number, steering: number, speed: number, suspension: number, brake=0,grade=0,lamps=false) {
     this.brakeLights.emissiveIntensity=(lamps?.88:.48)+brake*2.2;
     for(const lamp of this.headLamps)lamp.emissiveIntensity=lamps?2.8:.55;

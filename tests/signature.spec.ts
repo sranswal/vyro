@@ -27,7 +27,20 @@ test('world lighting persists, headlights respond, and AfterDrive returns to fre
   await page.keyboard.press('h');
   await expect(render).toHaveAttribute('data-headlights','false');
   await page.keyboard.press('Escape');
-  await page.getByLabel('Atmosphere').selectOption('daylight');
+  const atmosphere=page.getByLabel('Atmosphere');
+  const headlights=page.getByLabel('Headlights');
+  for(const field of [atmosphere,headlights]){
+    await expect(field).toBeVisible();
+    const sizing=await field.evaluate(element=>({
+      width:element.getBoundingClientRect().width,
+      labelWidth:element.parentElement!.getBoundingClientRect().width,
+    }));
+    expect(sizing.width).toBeGreaterThanOrEqual(sizing.labelWidth-1);
+  }
+  await headlights.selectOption('on');
+  await expect(headlights).toHaveValue('on');
+  await atmosphere.selectOption('daylight');
+  await expect(atmosphere).toHaveValue('daylight');
   await click('Resume');
   await expect(render).toHaveAttribute('data-atmosphere','daylight');
   await page.keyboard.down('w');
