@@ -17,6 +17,8 @@ VYRO is a browser-first driving game. Explore the coast of **Aurelia** or the st
 | --- | --- |
 | ![STRIX following a bend on Aurelia’s coastal highway](assets/screenshots/aurelia.png) | ![STRIX driving through Neon District at night](assets/screenshots/neon-district.png) |
 
+[![Play VYRO in your browser](https://img.shields.io/badge/PLAY_LIVE-VYRO-D5FA55?style=for-the-badge)](https://playvyro.vercel.app/)
+
 ## Run locally
 
 Use Node.js 24 or later and desktop Chrome or Edge with WebGL 2.
@@ -34,6 +36,8 @@ For same-computer controller pairing, run `npm run relay` in a second terminal a
 ## Deploy the browser game
 
 Build with Node.js 24 and `npm run build`, then serve **`dist/`** over HTTPS. For Vercel, use the Vite preset, `npm run build` as the build command, and `dist` as the output directory. The static site supports camera-free keyboard play. Enable phone pairing by connecting the separate relay described above. Keep SmartSpectra keys on the sensing host.
+
+For public phone pairing, run one relay behind Caddy on a reachable HTTPS hostname. In the relay environment, set `RELAY_HOST=127.0.0.1`, `RELAY_PUBLIC_URL` to the relay HTTPS origin, `RELAY_ALLOWED_DESKTOP_ORIGIN=https://playvyro.vercel.app` and `RELAY_TRUST_LOCAL_PROXY=1`. Set `VYRO_RELAY_DOMAIN` in Caddy to the relay hostname. Set the same relay HTTPS origin as `VYRO_PUBLIC_RELAY_URL` in Vercel and rebuild. Then scan the QR from a phone using mobile data to verify WSS and motion input.
 
 ## Controls
 
