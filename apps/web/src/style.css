@@ -62,6 +62,11 @@ p { color: var(--muted); line-height: 1.51; }
 .intro-mark img { display:block; width:clamp(76px,18vw,104px); height:auto; border-radius:21%; }
 .splash p { margin:20px 0 13px; color:var(--text); font:800 clamp(.7rem,2.6vw,.9rem)/1.4 var(--mono); text-transform:uppercase; letter-spacing:.22em; animation:intro-reveal .5s .14s both; }
 @keyframes intro-reveal { from { opacity:0; transform:translateY(9px) scale(.97); } to { opacity:1; transform:none; } }
+.intro-road { position:absolute; inset:auto 0 clamp(18px,10svh,90px); height:clamp(35px,8vw,62px); pointer-events:none; border-bottom:1px dashed #d5fa554d; }
+.intro-car { display:block; width:clamp(110px,20vw,220px); height:100%; animation:intro-drive 1.04s .08s cubic-bezier(.28,.08,.72,.94) both; }
+@keyframes intro-drive { from { transform:translateX(-100%); } to { transform:translateX(100vw); } }
+@media (prefers-reduced-motion:reduce), (max-height:340px) { .intro-road { display:none; } }
+.motion-reduced .intro-road { display:none; }
 @keyframes intro-sweep { from { transform:translateX(-24%); opacity:0; } to { transform:none; opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .splash::before,.splash .intro-mark,.splash p { animation:none; } }
 .motion-reduced .splash::before,.motion-reduced .splash .intro-mark,.motion-reduced .splash p { animation:none; }

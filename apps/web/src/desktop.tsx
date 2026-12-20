@@ -852,6 +852,16 @@ function Desktop() {
     </header>}
     {fallback}
     {stage === 'splash' && <div className="splash studio-intro"><div className="intro-mark"><img src="./icon-256.png" alt="VYRO" width="104" height="104" /></div><p>Beyond the Motion.</p>
+      <div className="intro-road" aria-hidden="true">
+        <svg className="intro-car" viewBox="0 0 224 58" focusable="false">
+          <ellipse cx="112" cy="49" rx="111" ry="5" fill="#090c09" />
+          <path d="M5 37 13 24 45 20 71 6 121 3l40 14 41 5 16 9-3 10-16 5H18Z" fill="#d5fa55" />
+          <path d="m56 21 20-11 44-3 33 13-38-1ZM8 36l53 1 65-3 88-1-6 11H16Z" fill="#25352a" />
+          <path d="m186 25 18 3" stroke="#f0ffcb" strokeWidth="3" strokeLinecap="round" />
+          <path d="m16 29 12 0" stroke="#ff795a" strokeWidth="2" />
+          <g fill="#101510" stroke="#68776b" strokeWidth="3"><circle cx="48" cy="40" r="11" /><circle cx="173" cy="40" r="11" /></g>
+        </svg>
+      </div>
       <button className="text-button" onClick={()=>{startAudio();setStage('title');}}>Skip intro</button></div>}
 
     {stage === 'title' && <div className="hero stage-enter">
@@ -872,7 +882,7 @@ function Desktop() {
         <button onClick={()=>navigate('after')}>AfterDrive <span>↗</span></button>
         <button onClick={()=>navigate('settings')}>Settings <span>↗</span></button>
         <button onClick={()=>navigate('about')}>About <span>↗</span></button>
-        <button onClick={()=>window.vyro?void window.vyro.quit():navigate('title')}>{window.vyro?'Exit':'Return to title'} <span>↗</span></button>
+        <button onClick={()=>window.vyro?void window.vyro.quit():navigate('title')}>Exit <span aria-hidden="true">↗</span></button>
       </nav>
     </section>}
     {stage==='garage'&&<div className="garage-screen selection-screen stage-enter">
