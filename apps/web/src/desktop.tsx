@@ -106,7 +106,6 @@ function Desktop() {
   const [summary, setSummary] = useState(false);
   const [recapObservations,setRecapObservations]=useState<AdaptiveWorld['readings']>([]);
   const [shareTrends, setShareTrends] = useState(false);
-  const [inputTest, setInputTest] = useState(neutral);
   const [perf, setPerf] = useState({ fps:0, frame:0, draw:0, calls:0, triangles:0 });
   const [sensing, setSensing] = useState(false);
   const [expressions, setExpressions] = useState(false);
@@ -225,6 +224,7 @@ function Desktop() {
       if (link.current !== candidate) return;
       setPairing(candidate.state);
       setPairUrl(candidate.url);
+      if(candidate.state==='connected'&&run.current.stage==='pair')chooseInput('phone');
     },config?.controller??origin);
     if (run.current.stage !== 'pair' || attempt !== pairingAttempt.current) return;
     link.current = candidate;
@@ -713,7 +713,6 @@ function Desktop() {
             progress: adaptive.current.progress, signal: adaptive.current.available, hit: current.hit > 0.85,
             pressure:current.pressure, traffic:density, seconds: current.seconds,surface:current.surface });
         }
-        if(state.stage==='pair'&&link.current?.fresh)setInputTest(link.current.fresh);
       }
       frame = requestAnimationFrame(animate);
     };
@@ -915,20 +914,17 @@ function Desktop() {
           <div className="qr-placeholder" aria-hidden="true">◈</div>}
         <div><div className="connection" role="status"><i className={pairing === 'connected' ? 'on' : ''} />{pairingText[pairing]}</div>
           {pairing === 'waiting' && <p className="sub">This pairing code expires after 3 minutes.</p>}
-          {pairing === 'connected' && <div className="pair-calibration"><p>Rotate the wheel and test both pedals.</p>
-            <div className="pair-wheel" aria-label="Live steering preview" style={{transform:`rotate(${inputTest.steering*90}deg)`}}>V</div>
-            <small>Throttle {Math.round(inputTest.throttle*100)}% · Brake {Math.round(inputTest.brake*100)}%</small></div>}
           {pairUrl && pairing === 'waiting' && <button className="text-button" onClick={() => void copyPairing()}>Copy controller link</button>}
           {copyStatus && <p className="sub" role="status">{copyStatus}</p>}
           {['expired', 'unavailable', 'lost'].includes(pairing) && <button className="text-button" onClick={() => void openPairing()}>Get a new code</button>}
         </div>
       </div>
       <div className="actions"><Button focusTarget onClick={() => chooseInput('keyboard')}>Use keyboard</Button>
-        <Button secondary onClick={() => chooseInput('phone')} disabled={pairing !== 'connected'}>Use phone</Button>
         <Button secondary onClick={leaveSetup}>Back to menu</Button></div>
     </Card>}
 
     {stage === 'consent' && <Card section="Human Sync · SmartSpectra" title="Let the world respond">
+      {inputMode==='phone'&&<div className="connection" role="status"><i className={pairing==='connected'?'on':''} />{pairingText[pairing]}</div>}
       <p>Camera access is optional. Human Adaptive can increase traffic spacing when it receives a valid pulse trend.</p>
       <label className="setting-line">Driving profile <select value={settings.profile} onChange={event=>setSettings({...settings,profile:event.target.value as Profile})}>
         {Object.entries(profiles).map(([key,profile])=><option key={key} value={key}>{profile.title}</option>)}</select></label>
@@ -995,11 +991,11 @@ function Desktop() {
       }}>Choose another camera</button>}
     </Card>}
 
-    {stage === 'tutorial' && <Card section={driveWorld.name} title="Get rolling">
+    {stage === 'tutorial' && <Card section={driveWorld.name} title={inputMode==='phone'?'Ready to drive':'Get rolling'}>
       {inputMode === 'keyboard' ? <p>Hold <kbd>W</kbd> to accelerate and <kbd>S</kbd> to brake. Steer with <kbd>A</kbd> and <kbd>D</kbd>. Arrow keys work too.</p> :
-        <p>Hold the phone like a wheel, then enable tilt and recalibrate. Or use the on-screen wheel. The pedals work while you steer.</p>}
-      <p>Hold the brake at a standstill to reverse. Explore at your own pace. Press <kbd>C</kbd> to change cameras or <kbd>Esc</kbd> to pause. <kbd>M</kbd> opens the map and activities.</p>
-      <div className="actions"><Button onClick={launch} disabled={inputMode === 'phone' && pairing !== 'connected'}>Enter {driveWorld.name} <b aria-hidden="true">↗</b></Button>
+        <p role="status">{pairing==='connected'?'Phone controller connected.':'Waiting for your controller to reconnect.'}</p>}
+      {inputMode==='keyboard'&&<p>Hold the brake at a standstill to reverse. Press <kbd>C</kbd> to change cameras or <kbd>Esc</kbd> to pause. <kbd>M</kbd> opens the map and activities.</p>}
+      <div className="actions"><Button onClick={launch} disabled={inputMode === 'phone' && pairing !== 'connected'}>{inputMode==='phone'?'Start drive':'Enter '+driveWorld.name} <b aria-hidden="true">↗</b></Button>
         {inputMode === 'phone' && <Button secondary onClick={useKeyboard}>Use keyboard</Button>}
         <Button secondary onClick={leaveSetup}>Back to menu</Button></div>
     </Card>}

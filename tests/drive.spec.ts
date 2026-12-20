@@ -62,16 +62,16 @@ test('controller pairs without accounts, reconnects and pauses the drive on loss
   console.log('Controller loopback RTT:', (await phone.getByRole('status').textContent())?.match(/\d+ ms/)?.[0]);
   await phone.getByRole('button', { name: 'Enable tilt' }).click();
   await expect(phone.getByText('Motion permission is unavailable. Touch steering is ready.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Use phone' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Use phone' }).click();
+  await expect(page.getByRole('heading',{name:'Let the world respond'})).toBeVisible();
+  await expect(page.getByText('Controller connected',{exact:true})).toBeVisible();
   await page.getByRole('button', { name: 'Drive camera-free' }).click();
-  await page.getByRole('button', { name: 'Enter Aurelia' }).click();
+  await expect(page.getByRole('heading',{name:'Ready to drive'})).toBeVisible();
+  await page.getByRole('button', { name: 'Start drive' }).click();
   await expect(page.getByText('Hold Accelerate to get moving.')).toBeVisible();
   await page.keyboard.press('F3');
   const peerTiming=page.getByTestId('controller-peer-rtt');
   await expect(peerTiming).toHaveText(/Desktop ↔ phone RTT \d+ ms/);
   console.log('Desktop–controller loopback:',await peerTiming.textContent());
-  await phone.getByText('Driving controls',{exact:true}).click();
   await phone.getByRole('button',{name:'Change camera',exact:true}).click();
   await expect(page.locator('.chase-hud')).toBeVisible();
   const pedal = phone.getByRole('button', { name: 'Accelerate' });
@@ -344,7 +344,7 @@ test('browser game and controller can pair from the single-origin deployment ent
       const wheel=await controller.getByLabel('Touch steering area').boundingBox();
       expect(brake!.x+brake!.width).toBeLessThan(wheel!.x);
       expect(throttle!.x).toBeGreaterThan(wheel!.x+wheel!.width);
-      await expect(page.getByRole('button',{name:'Use phone',exact:true})).toBeEnabled();
+      await expect(page.getByRole('heading',{name:'Let the world respond'})).toBeVisible();
     }finally{await controller.close();}
   }finally{relay.kill();}
 });

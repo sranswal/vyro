@@ -222,7 +222,6 @@ function Controller() {
   const connected=status==='Connected';
   return <main className="controller" data-steering={mode}>
     <header className="controller-header">
-      <div className="brand"><img src="./icon-64.png" alt="" /><strong>VYRO</strong></div>
       <div className="connection" role="status"><i className={status === 'Connected' ? 'on' : ''} />{status}{latency !== undefined && <span>{latency} ms relay RTT</span>}</div>
     </header>
     {!connected&&<p className="controller-link-note">
@@ -234,11 +233,11 @@ function Controller() {
         {mode==='motion'&&<div className="tilt-gauge" aria-label="Live tilt steering indicator">
           <span>LEFT</span><div className="tilt-track"><i style={{left:`${50+steer*43}%`}} /></div><span>RIGHT</span>
         </div>}
-        <div className="touch-pad" role="slider" aria-label="Touch steering area" tabIndex={mode==='touch'?0:-1}
+        <div className="touch-pad" role={mode==='touch'?'slider':'img'} aria-label={mode==='touch'?'Touch steering area':'Tilt steering wheel'} tabIndex={mode==='touch'?0:-1}
           aria-valuemin={-100} aria-valuemax={100} aria-valuenow={Math.round(steer*100)}
           aria-valuetext={Math.abs(steer)<.015?'Centered':Math.round(Math.abs(steer)*100)+'% '+(steer<0?'left':'right')}
           onKeyDown={event=>{
-            if(!['ArrowLeft','ArrowRight','Home','End','ArrowUp','ArrowDown'].includes(event.key))return;
+            if(mode!=='touch'||!['ArrowLeft','ArrowRight','Home','End','ArrowUp','ArrowDown'].includes(event.key))return;
             event.preventDefault();
             const {steering:value}=controls.current;
             controls.current.steering=event.key==='Home'?-1:event.key==='End'?1:
@@ -255,7 +254,17 @@ function Controller() {
           touch.current = null;
           controls.current.steering = 0;
         }}>
-          <span>‹</span><div className="virtual-wheel" style={{ transform: `rotate(${steer * 104}deg)` }}><i /><b>V</b></div><span>›</span>
+          <span>‹</span><div className="virtual-wheel" aria-hidden="true" style={{ transform: `rotate(${steer * 104}deg)` }}><i /><b /></div><span>›</span>
+        </div>
+        <div className="controller-actions" aria-label="Driving controls">
+      <button className="outline" disabled={status !== 'Connected'} onClick={() => { controls.current.pause = true; }}>Pause / Resume</button>
+        <button className="outline" disabled={status!=='Connected'} onClick={()=>{controls.current.camera=true;}}>Change camera</button>
+        <button className="outline" disabled={status!=='Connected'}
+          onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);controls.current.handbrake=true;}}
+          onPointerUp={()=>{controls.current.handbrake=false;}} onPointerCancel={()=>{controls.current.handbrake=false;}}
+          onLostPointerCapture={()=>{controls.current.handbrake=false;}}
+          onKeyDown={event=>{if(event.code==='Space'||event.code==='Enter'){event.preventDefault();controls.current.handbrake=true;}}}
+          onKeyUp={event=>{if(event.code==='Space'||event.code==='Enter'){event.preventDefault();controls.current.handbrake=false;}}} onBlur={()=>{controls.current.handbrake=false;}}>Handbrake</button>
         </div>
         <div className="controller-tools">
           <button className="outline" onClick={() => {
@@ -278,26 +287,17 @@ function Controller() {
           pedal('brake', true);
         }} onLostPointerCapture={() => pedal('brake', false)} onKeyDown={event => {
           if(event.key===' '||event.key==='Enter'){event.preventDefault();if(!event.repeat)pedal('brake',true);}
-        }} onKeyUp={event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();pedal('brake',false);}}} onBlur={() => pedal('brake', false)} aria-label="Brake"><span>Brake</span><small>Hold at stop to reverse</small></button>
+        }} onKeyUp={event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();pedal('brake',false);}}} onBlur={() => pedal('brake', false)} aria-label="Brake"><i className="pedal-tread" aria-hidden="true" /><span>Brake</span><small>Hold at stop to reverse</small></button>
         <button className={'pedal accelerate' + (pedals.throttle ? ' held' : '')} aria-pressed={pedals.throttle} disabled={!connected} onPointerDown={event => {
           event.currentTarget.setPointerCapture(event.pointerId);
           pedal('throttle', true);
         }} onLostPointerCapture={() => pedal('throttle', false)} onKeyDown={event => {
           if(event.key===' '||event.key==='Enter'){event.preventDefault();if(!event.repeat)pedal('throttle',true);}
-        }} onKeyUp={event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();pedal('throttle',false);}}} onBlur={() => pedal('throttle', false)} aria-label="Accelerate"><span>Accelerate</span><small>Press and hold</small></button>
+        }} onKeyUp={event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();pedal('throttle',false);}}} onBlur={() => pedal('throttle', false)} aria-label="Accelerate"><i className="pedal-tread" aria-hidden="true" /><span>Accelerate</span><small>Press and hold</small></button>
       </div>
     </div>
     <footer className="controller-footer"><p aria-live="polite">{feedback || 'Hold horizontally for the best grip.'}</p>
-      <button className="outline" disabled={status !== 'Connected'} onClick={() => { controls.current.pause = true; }}>Pause / Resume</button>
-      <details><summary>Driving controls</summary>
-        <button className="outline" disabled={status!=='Connected'} onClick={()=>{controls.current.camera=true;}}>Change camera</button>
-        <button className="outline" disabled={status!=='Connected'}
-          onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);controls.current.handbrake=true;}}
-          onPointerUp={()=>{controls.current.handbrake=false;}} onPointerCancel={()=>{controls.current.handbrake=false;}}
-          onLostPointerCapture={()=>{controls.current.handbrake=false;}}
-          onKeyDown={event=>{if(event.code==='Space'||event.code==='Enter'){event.preventDefault();controls.current.handbrake=true;}}}
-          onKeyUp={event=>{if(event.code==='Space'||event.code==='Enter'){event.preventDefault();controls.current.handbrake=false;}}} onBlur={()=>{controls.current.handbrake=false;}}>Handbrake</button>
-      </details></footer>
+    </footer>
     {showSettings && <section className="controller-options">
       <p className="controller-checks">Link variation {latency===undefined?'—':`${variation} ms`} · {sensor.hz? `${sensor.hz} Hz · ${sensor.trusted?'device events':'simulated events'}`:'sensor cadence pending'}</p>
       <label>Sensitivity <input type="range" min="0.5" max="2" step="0.05" value={sensitivity} onChange={e => setSensitivity(+e.target.value)} /></label>
