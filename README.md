@@ -41,6 +41,13 @@
   <sub>Click the preview above to watch the full narrated demo on YouTube — <a href="https://youtu.be/dvj5Eapo9R8"><strong>youtu.be/dvj5Eapo9R8</strong></a></sub>
 </p>
 
+## How It Works
+
+| 1. QR Phone Wheel | 2. LiveSync Vitals | 3. AfterDrive Recap |
+| :---: | :---: | :---: |
+| ![QR phone touch steering and pedals controlling STRIX on Aurelia](assets/screenshots/qr-wheel.jpg) | ![LiveSync webcam overlay streaming pulse and breathing waveforms while driving](assets/screenshots/livesync.jpg) | ![AfterDrive route map, speed trace, and validated Human Sync summary](assets/screenshots/afterdrive.jpg) |
+| Scan an anonymous QR code to steer and drive from your phone with zero installs | Consented SmartSpectra sensing streams pulse, breathing rate, and live waveforms | Review your route, speed profile, discoveries, and validated biometric stats |
+
 ---
 
 ## What You Can Drive
@@ -148,7 +155,9 @@ flowchart LR
 
 ## Human Sync
 
-VYRO is designed with **camera-off defaults and strict separation between player control and physiological sensing**:
+VYRO integrates **`@smartspectra/node-sdk`** inside an isolated local worker (`apps/desktop/sensing.cjs` / `apps/sensing`) to extract contactless physiological signals from a standard webcam—**Pulse (BPM)**, **Breathing Rate (breaths/min)**, waveforms, and optional extended observations—and calibrate them against a short stationary baseline before adapting NPC following distance in **Human Adaptive** mode.
+
+> VYRO is an interactive driving game and entertainment demo, not a medical device. It does not diagnose, treat, or monitor any health condition.
 
 - **Explicit Consent:** The camera always starts off and asks for fresh confirmation before every capture session. **Private** stops capture immediately.
 - **No Raw Media Retention:** VYRO does not record or export webcam images. Active waveform windows stay in memory; **AfterDrive** exports selected summary observations only if you explicitly opt in.
