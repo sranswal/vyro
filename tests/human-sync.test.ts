@@ -243,3 +243,62 @@ test('extended observations accept fresh SDK data without becoming driving signa
   assert.deepEqual(observed.map(e=>e.kind),['rmssd','sdnn','abdomen','eda','blink','blink']);
   assert.equal(observed.filter(e=>e.kind==='blink').reduce((sum,e)=>sum+e.value,0),1);
 });
+
+test('extended observations accept HRV >= 50%, batched traces and initial blink onset',()=>{
+  const now=1_800_000_000_000;
+  const observed:Array<{kind:string;value:number}>=[];
+  const packet=Metrics.encode({
+    cardio:{hrv:[{rmssd:42,sdnn:51,timestamp:now*1000,confidence:50,stable:true}]},
+    breathing:{lowerTrace:[{value:.25,timestamp:now*1000-100_000,stable:true},{value:.99,timestamp:now*1000,stable:false}]},
+    face:{blinking:[{detected:true,timestamp:now*1000,stable:true}]},
+  }).finish();
+  const adapter=createAdapter({decodeMetrics,codes:ValidationCode,processing:ProcessingStatus,extended:true,clock:()=>now,
+    report:(event:{type:string;kind:string;value:number})=>{
+      if(event.type==='observation')observed.push({kind:event.kind,value:event.value});
+    }});
+  adapter.updateValidation(ValidationCode.kOk,0,'Ready');
+  adapter.metrics(packet);
+  assert.deepEqual(observed,[{kind:'rmssd',value:42},{kind:'sdnn',value:51},{kind:'abdomen',value:.25},{kind:'blink',value:1}]);
+});
+
+test('embedded desktop relay issues rooms and pairs desktop with controller',async ()=>{
+  const { startEmbeddedRelay }=req('../apps/desktop/relay.cjs');
+  const { WebSocket }=req('ws');
+  const desktopOrigin='http://127.0.0.1:4318';
+  const relay=await startEmbeddedRelay({distDir:'dist',desktopOrigin,port:0});
+  try{
+    const health=await fetch(`${relay.relay}/healthz`);
+    assert.equal(health.status,204);
+    const foreign=await fetch(`${relay.relay}/session`,{method:'POST',headers:{origin:'https://evil.example'}});
+    assert.equal(foreign.status,403);
+    const created=await fetch(`${relay.relay}/session`,{method:'POST',headers:{origin:desktopOrigin}});
+    assert.equal(created.status,201);
+    const room=await created.json() as {id:string;hostSecret:string;pairSecret:string};
+    const page=await fetch(`${relay.controller}/controller.html`);
+    assert.equal(page.status,200);
+    const wsUrl=relay.relay.replace(/^http/,'ws')+'/wire';
+    const desktop=new WebSocket(wsUrl,{headers:{origin:desktopOrigin}});
+    await new Promise<void>(resolve=>desktop.once('open',()=>resolve()));
+    desktop.send(JSON.stringify({type:'auth',role:'desktop',id:room.id,secret:room.hostSecret}));
+    const controller=new WebSocket(wsUrl,{headers:{origin:new URL(relay.controller).origin}});
+    await new Promise<void>(resolve=>controller.once('open',()=>resolve()));
+    controller.send(JSON.stringify({type:'auth',role:'controller',id:room.id,secret:room.pairSecret}));
+    const received=await new Promise<{steering:number}>(resolve=>{
+      desktop.on('message',(raw:Buffer)=>{
+        const msg=JSON.parse(raw.toString());
+        if(msg.type==='input')resolve(msg);
+      });
+      controller.on('message',(raw:Buffer)=>{
+        const msg=JSON.parse(raw.toString());
+        if(msg.type==='ready'&&msg.connected){
+          controller.send(JSON.stringify({type:'input',sequence:0,timestamp:Date.now(),steering:0.4,throttle:0.8,brake:0,pause:false}));
+        }
+      });
+    });
+    assert.equal(received.steering,0.4);
+    desktop.close();
+    controller.close();
+  }finally{
+    relay.close();
+  }
+});

@@ -7,7 +7,9 @@ contextBridge.exposeInMainWorld('vyro', {
   fullscreen: () => ipcRenderer.invoke('vyro:fullscreen'),
   quit: () => ipcRenderer.invoke('vyro:quit'),
   copyPairing: url => ipcRenderer.invoke('vyro:copy-pairing', url),
-  startSensing: (expressions,extended) => ipcRenderer.invoke('vyro:start', expressions,extended),
+  setCameraAccess: allow => ipcRenderer.invoke('vyro:camera-access', Boolean(allow)),
+  startSensing: (expressions, extended, waves) => ipcRenderer.invoke('vyro:start', expressions, extended, waves),
+  sendFrame: packet => ipcRenderer.send('vyro:frame', packet),
   stopSensing: () => ipcRenderer.invoke('vyro:stop'),
   onSensing: callback => {
     const listener = (_event, data) => callback(data);

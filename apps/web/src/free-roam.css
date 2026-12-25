@@ -100,8 +100,10 @@
 .live-metric small {font-size:.55rem;color:#bdc8bd;}
 .live-metric-pulse strong {color:#ff9f92;}
 .live-metric-breathing strong {color:#86d8df;}
+.live-metric-held strong {opacity:.72;}
 .live-metric canvas {width:100%;height:27px;display:block;}
 .live-measurements p {margin:0;color:#d0e8ad;grid-column:1/-1;font-size:.59rem;}
+.live-measurements .live-hint {color:#f6d38b;}
 .live-options {display:grid;gap:6px;padding:10px;max-height:42vh;overflow:auto;}
 .live-options label {display:flex;justify-content:space-between;align-items:center;gap:6px;}
 .live-options input[type=range] {max-width:94px;}

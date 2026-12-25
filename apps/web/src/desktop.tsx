@@ -28,7 +28,9 @@ declare global {
       fullscreen: () => Promise<void>;
       quit: () => Promise<void>;
       copyPairing: (url: string) => Promise<boolean>;
-      startSensing: (expressions: boolean, extended?:boolean) => Promise<boolean>;
+      setCameraAccess: (allow: boolean) => Promise<boolean>;
+      startSensing: (expressions: boolean, extended?: boolean, waves?: boolean) => Promise<boolean>;
+      sendFrame: (packet: ArrayBuffer) => void;
       stopSensing: () => Promise<void>;
       onSensing: (callback: (data: SensingEvent) => void) => () => void;
     };
@@ -113,6 +115,7 @@ function Desktop() {
   const extra=useRef<Partial<Record<ObservationKind,{low:number;high:number;total:number;count:number}>>>({});
   const [expressions, setExpressions] = useState(false);
   const [cameraText, setCameraText] = useState('');
+  const [cameraNotice, setCameraNotice] = useState('');
   const [cameraRequest,setCameraRequest]=useState<'sensing'|'preview'>();
   const [pilotInvite,setPilotInvite]=useState('');
   const [uploadConsent,setUploadConsent]=useState(false);
@@ -171,6 +174,7 @@ function Desktop() {
   function stopCamera() {
     setCameraRequest(undefined);
     if (senseActive.current) void window.vyro?.stopSensing().catch(() => {});
+    void window.vyro?.setCameraAccess(false).catch(() => {});
     browserCamera.current?.stop();
     browserCamera.current=undefined;
     waveforms.current.clear();
@@ -318,7 +322,7 @@ function Desktop() {
   }
 
   async function enableCamera(mode:'sensing'|'preview'='sensing') {
-    if(senseActive.current||(!window.vyro&&!navigator.mediaDevices?.getUserMedia))return;
+    if(senseActive.current||!navigator.mediaDevices?.getUserMedia)return;
     if(browserCamera.current)browserCamera.current.stop();
     adaptive.current = new AdaptiveWorld();
     waveforms.current.clear();
@@ -332,18 +336,36 @@ function Desktop() {
     setCameraFault(false);
     setQualityNote('');
     setValidation(undefined);
-    setCameraText('Starting SmartSpectra and opening the camera…');
-    setStage('baseline');
+    setCameraNotice('');
+    setCameraText(mode==='sensing'?'Starting SmartSpectra and opening the camera…':'Opening local camera preview…');
+    if(mode==='sensing')setStage('baseline');
     try {
       if(window.vyro&&mode==='sensing'){
         extendedRequested.current ||= extended;
-        const ok = await window.vyro.startSensing(expressions,extended);
-        if (!ok && senseActive.current) {
-          stopCamera();
-          setSyncLink('disconnected');
-          setCameraText('A SmartSpectra API key is required for the camera.');
+        const camera=browserCamera.current=new BrowserCamera(event=>{
+          if(browserCamera.current===camera)receiveSensing(event);
+        },'rgba-loopback');
+        const ok = await window.vyro.startSensing(expressions,extended,faceWaves);
+        if (!ok) {
+          if (senseActive.current) {
+            stopCamera();
+            setSyncLink('disconnected');
+            setCameraText('A SmartSpectra API key is required for the camera.');
+          }
+          return;
+        }
+        try{
+          await camera.start(device,undefined,expressions,faceWaves,source=>{
+            setStream(source);
+            void navigator.mediaDevices.enumerateDevices().then(items=>setDevices(items.filter(item=>item.kind==='videoinput'))).catch(()=>{});
+          },undefined,extended,{send:packet=>window.vyro?.sendFrame(packet)});
+        }catch(error){
+          if(browserCamera.current===camera)receiveSensing({type:'status',valid:false,failed:true,
+            failure:error instanceof Error&&/permission|selected camera/.test(error.message)?'camera':'processor',
+            text:error instanceof Error?error.message:'Could not start the desktop camera.'});
         }
       }else{
+        if(window.vyro)await window.vyro.setCameraAccess(true);
         const endpoint=mode==='sensing'?processorEndpoint(web?.capture):undefined;
         const remote=endpoint?.remote===true;
         const upload=remote&&uploadConsent?{invite:web?.captureMode==='public'?undefined:pilotInvite.trim(),adult:true as const,uploadConsent:true as const}:undefined;
@@ -475,14 +497,17 @@ function Desktop() {
       setCameraText(event.text);
       if(event.failed){
         stopCamera();
+        if(['drive','pause'].includes(run.current.stage))setCameraNotice(event.text);
         if(event.failure==='camera')setCameraFault(true);
         else setSyncLink('disconnected');
       }
     } else if(event.type==='capture'){
       setCapture('running');
-      if(window.vyro)setSyncLink('connected');
+    } else if(event.type==='frame-ack'){
+      browserCamera.current?.ackFrame();
     } else if(event.type==='processor'){
       setSyncLink('connected');
+      browserCamera.current?.markSinkReady();
     } else if(event.type==='quality'){
       setQualityNote(event.text);
     } else if(event.type==='metric-quality'){
@@ -491,7 +516,8 @@ function Desktop() {
     } else if(event.type==='wave'){
       waveforms.current.set(event.trace.kind,event.trace);
     } else if(event.type==='transport'){
-      const {type:_type,...summary}=event;
+      const enriched=browserCamera.current?.enrichTransport(event)??event;
+      const {type:_type,...summary}=enriched;
       transport.current=summary;
     } else if(event.type==='observation'){
       if(extendedRequested.current&&Number.isFinite(event.value)){
@@ -504,7 +530,6 @@ function Desktop() {
     } else if (event.type === 'signal') {
       const calibrating=run.current.stage==='baseline';
       if(adaptive.current.ingest(event.signal,calibrating)){
-        if(calibrating)adaptive.current.sealBaseline();
         delete metricQuality.current[event.signal.kind];
         setQualityNote('');
       }
@@ -652,7 +677,8 @@ function Desktop() {
         running||state.stage==='pause'?state.view:'preview';
       const renderedDrive = ['drive','pause','pit','loading','after'].includes(state.stage) ? current : state.previewDrive;
       // Keep the calibration backdrop responsive without competing with camera frame packing.
-      const interval=running?1000/state.settings.fps:1000/(state.stage==='baseline'?12:30);
+      const targetFps=state.processing&&state.capture==='running'?Math.min(state.settings.fps,30):state.settings.fps;
+      const interval=running?1000/targetFps:1000/(state.stage==='baseline'?12:30);
       if(interval!==renderInterval){renderInterval=interval;nextRender=now;}
       if (now+1.2>=nextRender && state.stage!=='loading') {
         nextRender=Math.max(nextRender+interval,now);
@@ -676,7 +702,9 @@ function Desktop() {
         }
         try { world?.render(renderedDrive,{mode:scene,opening:state.stage==='title',
           atmosphere:state.settings.atmosphere[renderedDrive.world.id==='neon'?'neon':'aurelia'],lamps:state.settings.lamps,
-          quality:state.settings.quality,high:state.settings.preset==='high',resolution:state.settings.resolution,motion:!state.settings.reduced,shake:state.settings.shake,
+          quality:state.settings.quality,high:state.settings.preset==='high',
+          resolution:state.processing&&state.capture==='running'?Math.min(state.settings.resolution,.82):state.settings.resolution,
+          motion:!state.settings.reduced,shake:state.settings.shake,
           camera:state.settings.camera,fov:state.settings.fov,dt:Math.min(.08,gap/1000)}); } catch (error) {
           console.error('VYRO renderer stopped',error);
           world?.destroy();
@@ -940,7 +968,9 @@ function Desktop() {
       <p>Drive with your keyboard, or pair your phone to use it as a wheel.</p>
       {pairUrl&&<p className="sub">{/^https?:\/\/(127\.0\.0\.1|localhost)(?:[:/])/.test(pairUrl)
         ?'This local code works in another browser on this computer. A phone needs a reachable HTTPS relay.'
-        :'Scan the code with your phone and open the controller page. Both devices need access to the relay.'}</p>}
+        :/^http:\/\//.test(pairUrl)
+          ?'Scan the code with your phone on the same Wi-Fi for touch steering and pedals. Tilt steering requires HTTPS.'
+          :'Scan the code with your phone and open the controller page. Both devices need access to the relay.'}</p>}
       <div className="pair-grid">
         {qr && (pairing === 'waiting' || pairing === 'connected') ? <img className="qr" src={qr} alt="Temporary controller pairing QR code" /> :
           <div className="qr-placeholder" aria-hidden="true">◈</div>}
@@ -970,12 +1000,13 @@ function Desktop() {
       <p className="sub">Camera features are for entertainment. You can turn them off during the drive.</p>
       </details>}
       {cameraRequest==='sensing'&&(window.vyro||browserCanSense) && <label className="setting-line">Smile to mark the view <input type="checkbox" checked={expressions} onChange={event => setExpressions(event.target.checked)} /></label>}
-      {cameraRequest==='sensing'&&browserCanSense&&<label className="setting-line">Include supported waveforms <input type="checkbox" checked={faceWaves} onChange={event=>setFaceWaves(event.target.checked)}/></label>}
+      {cameraRequest==='sensing'&&(window.vyro||browserCanSense) && <label className="setting-line">Include supported waveforms <input type="checkbox" checked={faceWaves} onChange={event=>setFaceWaves(event.target.checked)}/></label>}
       {cameraRequest==='sensing'&&<label className="setting-line">Extended AfterDrive observations <input type="checkbox" checked={extended} onChange={event=>setExtended(event.target.checked)} /></label>}
       {cameraRequest==='sensing'&&extended&&<p className="sub">Requests heart-rate variability, abdominal motion, EDA Proxy, blink and talking detections. The recap holds summaries in memory and includes them in exports only if you opt in. Availability depends on SDK authorization and signal quality.</p>}
       {expressions && <p className="sub">A detected smile adds a scenic postcard marker to your journey.</p>}
-      {cameraRequest&&!window.vyro&&devices.length>0&&<label className="setting-line">Preview camera <select value={device} onChange={event=>setDevice(event.target.value)}>
+      {cameraRequest&&devices.length>0&&<label className="setting-line">Preview camera <select value={device} onChange={event=>setDevice(event.target.value)}>
         <option value="">Default camera</option>{devices.filter(item=>item.deviceId).map((item,index)=><option key={item.deviceId} value={item.deviceId}>{item.label||`Camera ${index+1}`}</option>)}</select></label>}
+      {cameraRequest&&<p className="sub">For best readings, use even front lighting or pick a phone camera connected via Windows Phone Link, Camo, Iriun, or DroidCam.</p>}
       {cameraRequest?<section aria-labelledby="camera-confirmation">
         <h3 id="camera-confirmation">Start your camera for this drive?</h3>
         <p className="sub">{cameraRequest==='preview'?'VYRO will show your camera preview on this device.':
@@ -999,7 +1030,7 @@ function Desktop() {
       </section>:<div className="actions">
         <Button focusTarget onClick={() => setStage('tutorial')}>Drive camera-free</Button>
         <Button secondary onClick={()=>setCameraRequest('sensing')} disabled={!window.vyro&&!browserCanSense}>Allow camera</Button>
-        {!window.vyro&&<Button secondary onClick={()=>setCameraRequest('preview')} disabled={!navigator.mediaDevices?.getUserMedia}>Facecam only</Button>}
+        <Button secondary onClick={()=>setCameraRequest('preview')} disabled={!navigator.mediaDevices?.getUserMedia}>Facecam only</Button>
         <Button secondary onClick={leaveSetup}>Back to menu</Button>
       </div>}
       {!cameraRequest&&!window.vyro&&!browserCanSense&&<p className="sub">Human Sync sensing is unavailable here. You can still drive or use a local facecam.</p>}
@@ -1019,13 +1050,13 @@ function Desktop() {
       {(qualityNote||metricQuality.current.pulse)&&<p className="sub">{qualityNote||(metricQuality.current.pulse==='Metric absent from SDK packet'?'SmartSpectra hasn’t sent a pulse sample yet.':metricQuality.current.pulse)}</p>}
       <div className="actions"><Button onClick={() => {if(adaptive.current.sealBaseline())setStage('tutorial');}} disabled={model.progress < 1 || !sensing}>Continue</Button>
         <Button secondary onClick={() => { stopCamera(); adaptive.current = new AdaptiveWorld(); setStage('tutorial'); }}>Continue camera-free</Button>
-        {!window.vyro&&(syncLink==='disconnected'||devices.some(item=>item.deviceId))&&<Button secondary onClick={()=>{
+        {(window.vyro||syncLink==='disconnected'||devices.some(item=>item.deviceId))&&<Button secondary onClick={()=>{
           stopCamera();
           setCameraRequest('sensing');
           setStage('consent');
         }}>Camera setup</Button>}
       </div>
-      {!window.vyro&&stream&&<p className="sub">Active camera · {stream.getVideoTracks()[0]?.label||'Browser default'}</p>}
+      {stream&&<p className="sub">Active camera · {stream.getVideoTracks()[0]?.label||'Browser default'}</p>}
     </Card>}
 
     {stage === 'tutorial' && <Card section={driveWorld.name} title={inputMode==='phone'?'Ready to drive':'Get rolling'}>
@@ -1047,6 +1078,9 @@ function Desktop() {
     {inCar && <div className={`cockpit cockpit-${telemetry.vehicle.id}`} aria-hidden="true" />}
     {stage === 'drive' && <>
       {assetFallback&&<div className="asset-notice" role="status"><span>Some visual assets were unavailable at launch.</span><button className="text-button" onClick={()=>setAssetFallback(false)}>Dismiss asset notice</button></div>}
+      {cameraNotice&&<div className="asset-notice" role="status"><span>{cameraNotice}</span>
+        {window.vyro&&<button className="text-button" onClick={()=>{setCameraNotice('');void enableCamera('sensing');}}>Retry camera</button>}
+        <button className="text-button" onClick={()=>setCameraNotice('')}>Dismiss</button></div>}
       {performance.now()-smileAt.current<4000&&<div className="postcard-note" role="status">Scenic postcard marked</div>}
       {settings.hud&&<div className="route-hud"><span>{nearPlayAreaEdge(driveWorld.id,model.x,model.z)?'Approaching map edge':destination?.name??point?.name??region}</span>
         <span>{destination?`${Math.round(navigation?.distance??0)} M · ${direction}`:`${(distance/1000).toFixed(2)} KM · ${model.surface.toUpperCase()}`}</span></div>}
@@ -1166,6 +1200,7 @@ function Desktop() {
         <Button secondary onClick={()=>{telemetry.resetVehicle();setStage('drive');}}>Reset vehicle</Button>
         <Button secondary onClick={enterPit}>{pitReady?'PitStop':'PitStop · roadside break'}</Button>
         {sensing && <Button secondary onClick={stopCamera}>Turn off camera</Button>}
+        {!sensing && window.vyro && cameraNotice && <Button secondary onClick={()=>{setCameraNotice('');void enableCamera('sensing');}}>Retry camera</Button>}
         <Button secondary onClick={endDrive}>End drive</Button></div>
     </Card>}
 
@@ -1215,17 +1250,18 @@ function Desktop() {
           return <div key={kind}>
             <strong>{kind==='pulse'?'Pulse':'Breathing'}</strong>
             {reading?<><span>Observed {reading.low.toFixed(1)}–{reading.high.toFixed(1)} {unit}</span>
-              <span>{reading.baseline===undefined?'No baseline saved':`Baseline ${reading.baseline.toFixed(1)} ${unit}`}</span></>:
+              <span>{reading.baseline===undefined?`${reading.count} validated readings`:`Baseline ${reading.baseline.toFixed(1)} ${unit}`}</span></>:
               <span>No validated readings this session</span>}
           </div>;
         })}</div>
-        {extendedRequested.current&&<div className="sync-tracks">
-          {([['rmssd','HRV · RMSSD','ms'],['sdnn','HRV · SDNN','ms'],['abdomen','Abdominal breathing motion','relative units'],['eda','EDA Proxy','relative units'],['blink','Blink detections',''],['talking','Talking detections','']] as const).map(([kind,label,unit])=>{
-            const reading=extra.current[kind];
-            return <div key={kind}><strong>{label}</strong><span>{!reading?'No validated observations':
-              !unit?reading.total+' detected onsets':reading.low.toFixed(2)+'–'+reading.high.toFixed(2)+' '+unit}</span></div>;
-          })}
-        </div>}
+        {extendedRequested.current&&(Object.keys(extra.current).length>0?<div className="sync-tracks">
+          {([['rmssd','HRV · RMSSD','ms'],['sdnn','HRV · SDNN','ms'],['abdomen','Abdominal breathing motion','relative units'],['eda','EDA Proxy','relative units'],['blink','Blink detections',''],['talking','Talking detections','']] as const)
+            .filter(([kind])=>Boolean(extra.current[kind]))
+            .map(([kind,label,unit])=>{
+              const reading=extra.current[kind]!;
+              return <div key={kind}><strong>{label}</strong><span>{!unit?reading.total+' detected onsets':reading.low.toFixed(2)+'–'+reading.high.toFixed(2)+' '+unit}</span></div>;
+            })}
+        </div>:<p className="sub">No extended observations validated this session. Longer steady face-and-chest framing is needed for extended metrics.</p>)}
         {(recapObservations.length>0||Object.keys(extra.current).length>0)&&<label className="setting-line">Include observations in export <input type="checkbox" checked={shareTrends} onChange={event=>setShareTrends(event.target.checked)} /></label>}
       </section>}
       <p className="sub">{adaptive.current.observedSeconds>0?`Fresh measurements for ${clock(adaptive.current.presentSeconds)} of ${clock(adaptive.current.observedSeconds)} with Human Sync running · ${adaptive.current.interruptions} interruptions`:'No camera measurements this drive.'}</p>
@@ -1236,7 +1272,8 @@ function Desktop() {
         {summary&&<Button secondary onClick={clearSummary}>Delete session</Button>}</div>
     </Card>}
     <LiveSync stream={stream} active={sensing} processing={processing} view={()=>adaptive.current}
-      trace={()=>Array.from(waveforms.current.values())} stop={stopCamera} observedSpacing={recentSpacing} />
+      trace={()=>Array.from(waveforms.current.values())} stop={stopCamera} observedSpacing={recentSpacing}
+      hint={processing&&validation!==undefined&&validation!==0?cameraText:undefined} />
   </main>;
 }
 

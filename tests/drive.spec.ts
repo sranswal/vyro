@@ -122,12 +122,12 @@ test('garage paint, world selection, chase camera, reverse, expanded map and exp
   await expect(page.getByRole('button', { name: 'Pine' })).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button', { name: 'Equip NOMAD' }).click();
   await page.getByRole('button', { name: 'Worlds' }).click();
-  await expect(page.getByRole('img', { name: /Map of Aurelia roads(?:, boundaries)? and PitStops/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Map of Aurelia roads and PitStops' })).toBeVisible();
   await page.getByRole('button', { name: 'Drive Aurelia' }).click();
   await page.getByRole('button', { name: 'Use keyboard' }).click();
   await page.getByRole('button', { name: 'Drive camera-free' }).click();
   await page.getByRole('button', { name: 'Enter Aurelia' }).click();
-  await expect(page.getByRole('img', { name: /Minimap showing your position, heading,?(?: boundaries)? and nearby roads/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Minimap showing your position, heading and nearby roads' })).toBeVisible();
   await page.keyboard.press('c');
   await expect(page.locator('.chase-hud')).toBeVisible();
   await page.keyboard.down('s');

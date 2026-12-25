@@ -13,11 +13,18 @@
 
 VYRO is a browser-first driving game. Explore the coast of **Aurelia** or the streets of **Neon District**, tune your view from cockpit to chase camera, and choose between four vehicles. Drive with a keyboard or pair a phone for tilt and touch steering. Optional Human Sync can change how closely NPC traffic follows.
 
+[![Play VYRO in your browser](https://img.shields.io/badge/PLAY_LIVE-VYRO-D5FA55?style=for-the-badge)](https://playvyro.vercel.app/)
+[![Watch the full demo on YouTube](https://img.shields.io/badge/WATCH_DEMO-YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/dvj5Eapo9R8)
+
+## Trailer
+
+[![VYRO Gameplay & SmartSpectra Demo Trailer](assets/screenshots/vyro-trailer.gif)](https://youtu.be/dvj5Eapo9R8)
+
+*Click the preview above to watch the full narrated demo on YouTube ([youtu.be/dvj5Eapo9R8](https://youtu.be/dvj5Eapo9R8)).*
+
 | Aurelia · Coastal highway | Neon District · Night |
 | --- | --- |
 | ![STRIX following a bend on Aurelia’s coastal highway](assets/screenshots/aurelia.png) | ![STRIX driving through Neon District at night](assets/screenshots/neon-district.png) |
-
-[![Play VYRO in your browser](https://img.shields.io/badge/PLAY_LIVE-VYRO-D5FA55?style=for-the-badge)](https://playvyro.vercel.app/)
 
 ## Run locally
 

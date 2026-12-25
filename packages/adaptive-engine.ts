@@ -11,7 +11,7 @@ export type Signal = { id?:string; kind:Kind; value:number; confidence:number; s
   source?:'smartspectra-camera'|'smartspectra-custom-input'; sampledAt?:number; intervalMs?:number;
   timestampBasis?:'sdk-epoch'|'sdk-packet-relative' };
 export type ObservationKind='rmssd'|'sdnn'|'abdomen'|'eda'|'blink'|'talking';
-export type SensingEvent = {type:'observation';kind:ObservationKind;value:number}| {type:'signal';signal:Signal}|{type:'smile'}|{type:'capture';phase:'running'}|{type:'processor';phase:'connected'}|
+export type SensingEvent = {type:'observation';kind:ObservationKind;value:number}| {type:'signal';signal:Signal}|{type:'smile'}|{type:'capture';phase:'running'}|{type:'processor';phase:'connected'}|{type:'frame-ack'}|
   {type:'wave';trace:{kind:Kind;points:number[];at:number}}|
   {type:'transport';frames:number;rejected:number;bytes:number;durationMs:number;meanIngestMs:number;forwarded:number;dropped:number;
     format:'RGBA'|'RGB';workerCpuMs:number;workerRssBytes:number;

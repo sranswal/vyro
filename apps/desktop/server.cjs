@@ -34,6 +34,7 @@ function serveDesktop(relay, options={}) {
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
+      'Permissions-Policy': 'camera=(self), microphone=(), accelerometer=(), gyroscope=()',
       'Content-Security-Policy': `default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' ${origin.origin} ${websocket} ${capture} ${capture.replace(/^http/,'ws')}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
     });
     createReadStream(pathOnDisk).on('error', () => response.destroy()).pipe(response);

@@ -64,7 +64,10 @@ function createAdapter({ decodeMetrics, codes, processing, happy, expressions, e
     const partial=code===codes.kChestNotVisible;
     const valid = code === codes.kOk||partial;
     const subject=code===codes.kMultipleFacesFound?'multiple':code===codes.kNoFaceFound?'missing':undefined;
-    if (!valid) { smile = false; detectionStates.clear(); }
+    if (!valid) {
+      smile = false;
+      if (subject === 'missing' || subject === 'multiple') detectionStates.clear();
+    }
     report({ type: 'status', valid, code, subject, blocked:partial?'breathing':undefined, text: subject==='multiple'?'Keep only one person in view.':
       subject==='missing'?'Move into view and face the camera.':code===codes.kOk ? 'Camera aligned. Waiting for steady readings.' :
       typeof hint === 'string' && hint.trim() ? hint.slice(0,160) : 'Center your face and adjust the lighting.' });
@@ -140,19 +143,24 @@ function createAdapter({ decodeMetrics, codes, processing, happy, expressions, e
           const active=measurement===1;
           const previous=detectionStates.get(kind);
           detectionStates.set(kind,active);
-          measurement=active&&previous===false?1:0;
+          measurement=active&&previous!==true?1:0;
         }
         report({type:'observation',kind,value:measurement});
       };
-      const hrv=value?.cardio?.hrv?.at(-1);
-      if(hrv?.confidence>=55&&hrv.confidence<=100){
-        if(hrv.rmssd>0)observe('rmssd',hrv,hrv.rmssd);
-        if(hrv.sdnn>0)observe('sdnn',hrv,hrv.sdnn);
+      for(const hrv of value?.cardio?.hrv??[]){
+        if(hrv?.confidence>=50&&hrv.confidence<=100){
+          if(hrv.rmssd>0)observe('rmssd',hrv,hrv.rmssd);
+          if(hrv.sdnn>0)observe('sdnn',hrv,hrv.sdnn);
+        }
       }
-      const abdomen=value?.breathing?.lowerTrace?.at(-1);
-      if(!partial)observe('abdomen',abdomen,abdomen?.value);
-      const eda=value?.eda?.trace?.at(-1);
-      observe('eda',eda,eda?.value);
+      if(!partial){
+        for(const abdomen of value?.breathing?.lowerTrace??[]){
+          observe('abdomen',abdomen,abdomen?.value);
+        }
+      }
+      for(const eda of value?.eda?.trace??[]){
+        observe('eda',eda,eda?.value);
+      }
       for(const [kind,series] of [['blink',value?.face?.blinking],['talking',value?.face?.talking]]){
         for(const sample of series??[]){
           if(typeof sample.detected==='boolean')observe(kind,sample,Number(sample.detected));

@@ -119,5 +119,5 @@ export function MapView({ x, z, yaw, goal, expanded=false, world=aurelia, discov
     ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(6,6);ctx.lineTo(0,3);ctx.lineTo(-6,6);ctx.closePath();ctx.fill();ctx.restore();
   },[x,z,yaw,goal,expanded,route,world,discoveries]);
   return <canvas ref={ref} width={expanded?448:174} height={expanded?320:154} className={expanded?'expanded-map':'mini-map'}
-    role="img" aria-description="Dashed line marks the playable area boundary" aria-label={expanded?`Map of ${world.name} roads and PitStops`:'Minimap showing your position, heading and nearby roads'} />;
+    role="img" aria-label={expanded?`Map of ${world.name} roads, boundaries and PitStops`:'Minimap showing your position, heading, boundaries and nearby roads'} />;
 }
